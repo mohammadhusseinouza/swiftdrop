@@ -1,9 +1,17 @@
 import type { ReactNode } from 'react';
 import { cn } from '../ui/cn';
+import { isHolidayTheme } from '../../lib/seasonalTheme';
+import { FestiveIcon } from '../seasonal/FestiveIcons';
 
 export interface CustomerPageHeaderProps {
   /** Small uppercase line above the title. */
   eyebrow?: ReactNode;
+  /**
+   * Holiday theme only (docs/holiday-theme/holiday-theme-handoff.md §5):
+   * `script` sets a dark-tone eyebrow in the holiday script (gold, 26 px),
+   * e.g. "Happy holidays". Ignored when the theme is off.
+   */
+  eyebrowStyle?: 'default' | 'script';
   title: ReactNode;
   /**
    * Optional highlight words rendered after the title in italic red
@@ -27,6 +35,7 @@ export interface CustomerPageHeaderProps {
  */
 export function CustomerPageHeader({
   eyebrow,
+  eyebrowStyle = 'default',
   title,
   highlight,
   lead,
@@ -35,10 +44,23 @@ export function CustomerPageHeader({
   className,
 }: CustomerPageHeaderProps) {
   const dark = tone === 'dark';
+  // Holiday theme: hero (dark) eyebrows get a gold star; `script` uses the holiday font.
+  const holidayEyebrow = dark && isHolidayTheme();
   return (
     <header className={cn('flex flex-wrap items-end justify-between gap-x-8 gap-y-5', className)}>
       <div className="min-w-0 max-w-3xl">
-        {eyebrow && (
+        {eyebrow && holidayEyebrow ? (
+          <p
+            className={
+              eyebrowStyle === 'script'
+                ? 'mb-3 flex items-center gap-2 font-(family-name:--holiday-font-script) text-[1.625rem] leading-none font-bold text-(--holiday-gold)'
+                : 'mb-3 flex items-center gap-2 font-sd-display text-[0.8125rem] font-semibold uppercase tracking-[0.16em] text-sd-on-dark'
+            }
+          >
+            <FestiveIcon kind="star" className={eyebrowStyle === 'script' ? 'size-5' : 'size-4'} />
+            {eyebrow}
+          </p>
+        ) : eyebrow && (
           <p
             className={
               dark

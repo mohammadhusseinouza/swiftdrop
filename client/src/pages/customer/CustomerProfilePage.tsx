@@ -10,6 +10,10 @@ import { ErrorState } from '../../components/feedback/ErrorState';
 import { DetailPanel } from '../../components/customer/DetailPanel';
 import { CustomerHero } from '../../components/customer/CustomerHero';
 import { getProfileInitials, isMissingValue } from '../../components/customer/customerProfilePresentation';
+import { cn } from '../../components/ui/cn';
+import { isHolidayTheme } from '../../lib/seasonalTheme';
+import { FestiveIcon, HolidayStarBadge } from '../../components/seasonal/FestiveIcons';
+import { holidayClass, holidayCopy } from '../../components/seasonal/holidayCopy';
 
 /**
  * /customer/profile — Profile (Customer Portal Redesign Step 6, handoff §3.5).
@@ -27,6 +31,9 @@ import { getProfileInitials, isMissingValue } from '../../components/customer/cu
  */
 const PANEL = 'rounded-2xl border border-sd-line bg-card shadow-sd-card';
 const EYEBROW = 'font-sd-display text-[0.8125rem] font-semibold uppercase tracking-[0.16em] text-sd-on-dark';
+/** Holiday theme only (handoff §5 Profile): "Happy holidays" in the holiday script, gold, with a star. */
+const HOLIDAY_EYEBROW =
+  'flex items-center gap-2 font-(family-name:--holiday-font-script) text-[1.625rem] leading-none font-bold text-(--holiday-gold)';
 
 export default function CustomerProfilePage() {
   const query = useGetCustomerProfileQuery();
@@ -52,7 +59,7 @@ export default function CustomerProfilePage() {
       ) : (
         <>
           <div className="sd-stagger grid grid-cols-[repeat(auto-fit,minmax(min(100%,380px),1fr))] gap-5">
-            <DetailPanel title="Contact" tone="brand">
+            <DetailPanel title="Contact" tone="brand" className={holidayClass('candy-cane')}>
               <dl className="-my-3 divide-y divide-sd-line-subtle">
                 <Row label="Primary phone">
                   <PhoneValue phone={data.primaryPhone} label="Primary phone" />
@@ -76,7 +83,7 @@ export default function CustomerProfilePage() {
               </dl>
             </DetailPanel>
 
-            <DetailPanel title="Default pickup details" tone="brand">
+            <DetailPanel title="Default pickup details" tone="brand" className={holidayClass('candy-cane')}>
               <dl className="-my-3 divide-y divide-sd-line-subtle">
                 <Row label="Default area">{isMissingValue(data.defaultArea?.name) ? null : data.defaultArea?.name}</Row>
                 <Row label="Default address">{isMissingValue(data.defaultAddress) ? null : data.defaultAddress}</Row>
@@ -91,17 +98,29 @@ export default function CustomerProfilePage() {
 
 function IdentityHero({ data }: { data: CustomerProfile }) {
   const initials = getProfileInitials(data.name);
+  const holiday = isHolidayTheme();
   return (
     <section aria-label="Your details" className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
       <div className="flex min-w-0 flex-[1_1_320px] flex-wrap items-center gap-5">
         <span
-          className="flex size-[76px] shrink-0 items-center justify-center rounded-[18px] bg-sd-red font-sd-display text-[1.875rem] font-bold text-white shadow-sd-red"
+          className={cn(
+            'flex size-[76px] shrink-0 items-center justify-center rounded-[18px] bg-sd-red font-sd-display text-[1.875rem] font-bold text-white shadow-sd-red',
+            holidayClass('relative', holiday),
+          )}
           aria-hidden="true"
         >
           {initials ?? <UserRound className="size-8 text-sd-red-on" strokeWidth={2} />}
+          <HolidayStarBadge />
         </span>
         <div className="min-w-0 flex-[1_1_200px]">
-          <p className={EYEBROW}>Profile</p>
+          {holiday ? (
+            <p className={HOLIDAY_EYEBROW}>
+              <FestiveIcon kind="star" className="size-5" />
+              {holidayCopy.eyebrow}
+            </p>
+          ) : (
+            <p className={EYEBROW}>Profile</p>
+          )}
           <h1 className="mt-2 font-sd-display text-[1.875rem] leading-[1.02] font-bold tracking-[-0.02em] text-white [overflow-wrap:anywhere] sm:text-[2.625rem]">
             {isMissingValue(data.name) ? 'Your profile' : data.name}
           </h1>

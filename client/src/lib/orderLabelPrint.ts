@@ -6,6 +6,11 @@ import {
   getPaymentTypePresentation,
 } from '../components/orders/orderStatus';
 import { escapeHtml, printHtmlDocument } from './printHtmlDocument';
+// The brand logo from the sign-in page, in its light-background colour variant
+// (the sign-in panel uses the white one). Inlined as a data URI so the isolated
+// print document needs no network request; `printHtmlDocument` waits for it to
+// decode before opening the print preview.
+import sdLogo from '../assets/brand/sd-logo.png?inline';
 
 /**
  * A5 Order Summary / Package Label — print-preview architecture.
@@ -78,8 +83,8 @@ const LABEL_CSS = `
     display: flex;
     flex-direction: column;
   }
-  .header { display: flex; justify-content: space-between; align-items: baseline; }
-  .brand { font-size: 14pt; font-weight: 800; letter-spacing: 0.5px; }
+  .header { display: flex; justify-content: space-between; align-items: center; }
+  .logo { display: block; height: 13mm; width: auto; }
   .status { font-size: 9.5pt; font-weight: 700; text-transform: uppercase; color: #333; }
   .header-sub {
     display: flex; justify-content: space-between; align-items: baseline;
@@ -179,7 +184,7 @@ function buildDocument(order: OrderDetail, barcodeSvg: string): string {
 <body>
 <div class="label">
   <div class="header">
-    <div class="brand">Spring Delivery</div>
+    <img class="logo" src="${sdLogo}" alt="Spring Delivery" />
     <div class="status">${escapeHtml(statusLabel)}</div>
   </div>
   <div class="header-sub">

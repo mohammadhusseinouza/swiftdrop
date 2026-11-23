@@ -18,6 +18,7 @@ import { HeroStatTile } from '../../components/customer/HeroStatTile';
 import { ReviewNotice } from '../../components/customer/ReviewNotice';
 import { DetailPanel } from '../../components/customer/DetailPanel';
 import { SegmentedLinkTabs } from '../../components/customer/SegmentedTabs';
+import { holidayClass } from '../../components/seasonal/holidayCopy';
 import { getLatestPayoutChipText } from '../../components/customer/customerOverviewPresentation';
 import { getPendingBarWeights, getWalletHistoryTab } from '../../components/customer/customerWalletPresentation';
 
@@ -99,6 +100,7 @@ export default function CustomerWalletLayout() {
         title={tab === 'payouts' ? 'Payout history' : 'Transaction history'}
         titleStyle="title"
         tone="brand"
+        className={holidayClass('candy-cane')}
         action={
           <SegmentedLinkTabs
             label="Wallet history"

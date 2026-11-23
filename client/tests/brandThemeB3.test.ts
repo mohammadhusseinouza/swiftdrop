@@ -135,8 +135,9 @@ describe('titles moved into the hero', () => {
     assert.ok(identity.includes('bg-sd-red') && identity.includes('shadow-sd-red') && identity.includes('rounded-[18px]'));
     assert.equal((src.match(/<h1/g) ?? []).length, 1);
     assert.ok(!src.includes('IdentityPanel'));
-    assert.ok(src.includes('<DetailPanel title="Contact" tone="brand">'));
-    assert.ok(src.includes('<DetailPanel title="Default pickup details" tone="brand">'));
+    // Holiday H2 adds `className={holidayClass('candy-cane')}` (nothing when the theme is off).
+    assert.match(src, /<DetailPanel title="Contact" tone="brand"[ >]/);
+    assert.match(src, /<DetailPanel title="Default pickup details" tone="brand"[ >]/);
   });
 });
 

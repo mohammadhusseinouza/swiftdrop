@@ -195,17 +195,34 @@ export async function listDriverJobs(driverId: string, query: ListDriverJobsQuer
   // note above. Never independently skip/take-paginated per source.
   const needed = query.page * query.limit;
 
+  const search = query.search;
+  const orderSearch = (fields: ReadonlyArray<keyof Prisma.ordersWhereInput>): Prisma.ordersWhereInput[] =>
+    search ? fields.map((field) => ({ [field]: { contains: search, mode: "insensitive" } })) : [];
+  const collectionSearch = orderSearch([
+    "order_number",
+    "tracking_code",
+    "receiver_name",
+    "receiver_phone",
+    "parcel_collection_contact_name",
+    "parcel_collection_phone",
+  ]);
+  const deliverySearch = orderSearch(["order_number", "tracking_code", "receiver_name", "receiver_phone"]);
+
+  // The search `OR` sits beside the ownership / current-status keys, so
+  // Prisma ANDs it with them — a search can only narrow the Driver's own jobs.
   const collectionWhere: Prisma.parcel_collection_assignmentsWhereInput = {
     driver_id: driverId,
     is_current: true,
     orders: {
       parcel_collection_status: { in: [...COLLECTION_CURRENT_STATUSES] },
       status: { notIn: [...ORDER_TERMINAL_STATUSES] },
+      ...(collectionSearch.length > 0 ? { OR: collectionSearch } : {}),
     },
   };
   const deliveryWhere: Prisma.ordersWhereInput = {
     current_driver_id: driverId,
     status: { in: [...DELIVERY_CURRENT_STATUSES] },
+    ...(deliverySearch.length > 0 ? { OR: deliverySearch } : {}),
   };
 
   const [collectionRows, collectionCount, deliveryRows, deliveryCount] = await Promise.all([

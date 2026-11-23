@@ -2,6 +2,7 @@ import type { OrderSummary } from '../services/domain.types';
 import { formatDate, formatDateTime, formatMoney } from './format';
 import { formatCents, parseMoneyToCents } from './money';
 import { escapeHtml, printHtmlDocument } from './printHtmlDocument';
+import sdLogo from '../assets/brand/sd-logo.png?inline';
 
 /**
  * A5 LANDSCAPE Customer Orders Invoice — a statement of one Customer's
@@ -134,8 +135,11 @@ function toLocalYmd(d: Date): string {
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
-// Same mark as the app's sidebar brand icon (lucide "truck").
-const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>`;
+// The brand logo from the sign-in page, in its light-background colour
+// variant (the sign-in panel uses the white one). Inlined as a data URI so the
+// isolated print document needs no network request; `printHtmlDocument`
+// waits for it to decode before opening the print preview.
+const LOGO_SRC = sdLogo;
 
 const INVOICE_CSS = `
   @page { size: A5 landscape; margin: 0; }
@@ -162,10 +166,8 @@ const INVOICE_CSS = `
     display: flex; justify-content: space-between; align-items: flex-start; gap: 6mm;
     padding-bottom: 2.5mm; border-bottom: 1pt solid #111;
   }
-  .brand { display: flex; align-items: center; gap: 2mm; }
-  .logo { width: 7mm; height: 7mm; }
-  .logo svg { display: block; width: 100%; height: 100%; }
-  .brand-name { font-size: 14pt; font-weight: 800; letter-spacing: 0.3px; }
+  .brand { display: flex; align-items: center; }
+  .logo { display: block; height: 16mm; width: auto; }
   .doc-title { font-size: 11pt; font-weight: 800; letter-spacing: 0.8px; text-align: right; }
   .doc-generated { font-size: 7.5pt; color: #444; text-align: right; margin-top: 1mm; }
 
@@ -270,8 +272,7 @@ export function buildCustomerOrdersInvoiceHtml(
   <tbody><tr><td>
     <div class="header">
       <div class="brand">
-        <div class="logo">${LOGO_SVG}</div>
-        <div class="brand-name">Spring Delivery</div>
+        <img class="logo" src="${LOGO_SRC}" alt="Spring Delivery" />
       </div>
       <div>
         <div class="doc-title">CUSTOMER ORDERS INVOICE</div>

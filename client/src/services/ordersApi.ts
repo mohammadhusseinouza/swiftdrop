@@ -204,6 +204,8 @@ export interface FailDriverOrderRequest {
 export interface ListDriverJobsParams extends PaginationParams {
   /** Omitted = All (both Collection and Delivery) — matches the approved quick-filter set. */
   jobType?: DriverJobType;
+  /** Server-side free-text search over current jobs (order, tracking, receiver, sender). */
+  search?: string;
 }
 
 export interface ListDriverHistoryParams extends PaginationParams {

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { PackageSearch, ScanBarcode } from 'lucide-react';
+import { PackageSearch, ScanBarcode, SearchX } from 'lucide-react';
 
 import { useGetDriverJobsQuery } from '../../services/ordersApi';
 import { getApiErrorMessage, type UnknownApiError } from '../../services/apiError';
@@ -15,6 +15,8 @@ import { cn } from '../../components/ui/cn';
 import { DriverJobCard } from '../../components/driver/DriverJobCard';
 import { BarcodeScannerDialog } from '../../components/driver/BarcodeScannerDialog';
 import { Button } from '../../components/ui/Button';
+import { SearchInput } from '../../components/filters/SearchInput';
+import { useUrlSearchQuery } from '../../lib/useUrlSearchQuery';
 import type { DriverJobType } from '../../services/domain.types';
 
 const JOB_TYPE_TABS: ReadonlyArray<{ id: 'ALL' | DriverJobType; label: string }> = [
@@ -41,12 +43,15 @@ function parsePage(sp: URLSearchParams): number {
  *
  * Filter/page state lives in the URL (same convention as the Management
  * list pages) so a refresh or a shared link keeps the same view.
+ * Search (`?q=`) is server-side over the Driver's own current jobs and
+ * composes with the job-type tab.
  */
 export default function MyJobsPage() {
   const [sp, setSp] = useSearchParams();
   const location = useLocation();
   const activeTab = parseJobTypeTab(sp);
   const page = parsePage(sp);
+  const { input: searchInput, setInput: setSearchInput, search } = useUrlSearchQuery(sp, setSp);
 
   // Phase 12.3 — a successful "Report Collection Failed" navigates here with
   // a one-shot notice in router state (no toast system exists in this
@@ -60,8 +65,9 @@ export default function MyJobsPage() {
     () => ({
       page,
       jobType: activeTab === 'ALL' ? undefined : activeTab,
+      search,
     }),
-    [page, activeTab],
+    [page, activeTab, search],
   );
 
   // Standalone barcode pickup — mounted only while open (fresh session,
@@ -120,6 +126,14 @@ export default function MyJobsPage() {
         </div>
       )}
 
+      <SearchInput
+        value={searchInput}
+        onChange={setSearchInput}
+        label="Search your jobs"
+        placeholder="Order, tracking, name or phone"
+        size="lg"
+      />
+
       <div role="tablist" aria-label="Job type" className="flex gap-1.5 overflow-x-auto pb-1">
         {JOB_TYPE_TABS.map((tab) => {
           const active = tab.id === activeTab;
@@ -153,6 +167,15 @@ export default function MyJobsPage() {
             className="py-16"
             message={getApiErrorMessage(query.error as UnknownApiError)}
             onRetry={() => void query.refetch()}
+          />
+        </Card>
+      ) : jobs.length === 0 && search ? (
+        <Card flush>
+          <EmptyState
+            className="py-16"
+            icon={<SearchX />}
+            title="No matching jobs."
+            description={`None of your current jobs match “${search}”.`}
           />
         </Card>
       ) : jobs.length === 0 ? (

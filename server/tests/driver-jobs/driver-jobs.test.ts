@@ -393,6 +393,51 @@ describe("Driver Portal — My Jobs (Phase 12.1)", () => {
   });
 
   // ============================================================
+  // Search — server-side, own current jobs only
+  // ============================================================
+
+  describe("Search", () => {
+    test("matches receiver / sender / order number, composes with jobType, never leaks another Driver's jobs", async () => {
+      const driver = await createDriverWithToken("search-driver");
+      const other = await createDriverWithToken("search-other");
+
+      const delivery = await createDeliveryOrderAssignedTo(driver.driverId, {
+        receiverName: "Quentin Searchjob",
+        receiverPhone: "+96170123456",
+      });
+      const collection = await createCollectionOrder({
+        parcelCollectionContactName: "Sender Searchjob",
+        parcelCollectionPhone: "+96170654321",
+      });
+      assert.equal((await assignCollection(collection.id, driver.driverId)).status, 200);
+      const unrelated = await createDeliveryOrderAssignedTo(driver.driverId, { receiverName: "Nobody Relevant" });
+      const othersJob = await createDeliveryOrderAssignedTo(other.driverId, { receiverName: "Quentin Searchjob" });
+
+      const keys = (body: { data: { jobType: string; orderId: string }[] }) =>
+        new Set(body.data.map((j) => `${j.jobType}:${j.orderId}`));
+
+      const byName = await request(app).get(jobsPath("?search=searchjob")).set(auth(driver.token));
+      assert.equal(byName.status, 200);
+      assert.deepEqual(keys(byName.body), new Set([`DELIVERY:${delivery.id}`, `COLLECTION:${collection.id}`]));
+      assert.equal(byName.body.meta.total, 2);
+      assert.ok(!keys(byName.body).has(`DELIVERY:${othersJob.id}`));
+      assert.ok(!keys(byName.body).has(`DELIVERY:${unrelated.id}`));
+
+      const bySenderPhone = await request(app).get(jobsPath("?search=70654321")).set(auth(driver.token));
+      assert.deepEqual(keys(bySenderPhone.body), new Set([`COLLECTION:${collection.id}`]));
+
+      const byNumber = await request(app).get(jobsPath(`?search=${delivery.orderNumber}`)).set(auth(driver.token));
+      assert.deepEqual(keys(byNumber.body), new Set([`DELIVERY:${delivery.id}`]));
+
+      const deliveryOnly = await request(app).get(jobsPath("?search=searchjob&jobType=DELIVERY")).set(auth(driver.token));
+      assert.deepEqual(keys(deliveryOnly.body), new Set([`DELIVERY:${delivery.id}`]));
+
+      const blank = await request(app).get(jobsPath("?search=%20")).set(auth(driver.token));
+      assert.equal(blank.status, 400);
+    });
+  });
+
+  // ============================================================
   // K/L — pagination, filtering, deterministic ordering
   // ============================================================
 

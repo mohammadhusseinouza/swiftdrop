@@ -60,11 +60,44 @@ export function printHtmlDocument(html: string): void {
   win.addEventListener('afterprint', cleanup, { once: true });
   setTimeout(cleanup, 60_000);
 
-  try {
+  const print = () => {
     win.focus();
     win.print();
-  } catch (e) {
-    cleanup();
-    throw e;
+  };
+
+  // A document with images (e.g. the invoice logo) must not open the print
+  // preview before they have decoded, or they print blank. Documents without
+  // pending images print synchronously, exactly as before.
+  const pending = Array.from(doc.images).filter((img) => !img.complete);
+  if (pending.length === 0) {
+    try {
+      print();
+    } catch (e) {
+      cleanup();
+      throw e;
+    }
+    return;
   }
+
+  let printed = false;
+  const printOnce = () => {
+    if (printed) return;
+    printed = true;
+    try {
+      print();
+    } catch {
+      cleanup();
+    }
+  };
+  let remaining = pending.length;
+  const settle = () => {
+    remaining -= 1;
+    if (remaining === 0) printOnce();
+  };
+  for (const img of pending) {
+    img.addEventListener('load', settle, { once: true });
+    img.addEventListener('error', settle, { once: true });
+  }
+  // Never hang the print on an image that neither loads nor errors.
+  setTimeout(printOnce, 3_000);
 }

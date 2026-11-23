@@ -14,8 +14,11 @@ import {
 } from '../components/customer/CustomerHero';
 import { OrbitRing, RedArc, SpeedLines } from '../components/customer/HeroDecor';
 import '../components/customer/brandFonts';
+import { holidayThemeAttr, isHolidayTheme } from '../lib/seasonalTheme';
+import { HolidayLights, HolidayOrnaments, HolidaySnow, SnowBank } from '../components/seasonal';
 import sdMark from '../assets/brand/sd-mark.png';
 import sdWordmarkWhite from '../assets/brand/sd-wordmark-white.png';
+import sdWordmarkWhiteXmas from '../assets/brand/sd-wordmark-white-xmas.png';
 
 /**
  * Customer Portal shell — brand hero-band shell (docs/brand-theme/
@@ -38,6 +41,15 @@ import sdWordmarkWhite from '../assets/brand/sd-wordmark-white.png';
  * profile query (GET /customer/me/profile — no customer id in the request; the
  * cache entry is shared with the Profile page). While it loads or if it fails,
  * the header falls back to the signed-in user's name and omits the number.
+ *
+ * Holiday theme (docs/holiday-theme/holiday-theme-handoff.md §3 mapping, §4,
+ * §5; only when isHolidayTheme()): the root also gets `holiday-shell`, so the
+ * band reads pine and positive greens read holiday green (index.css); the
+ * header's bottom line is replaced by the light string with the ornaments
+ * hanging from it; snow and the snow bank sit in the clipped decoration
+ * layer; the orbit ring turns gold; speed lines are not rendered; the
+ * wordmark is the Santa-hat version (44 px tall, -14 px top margin, same alt).
+ * With the theme off every element, class and attribute is the brand one.
  */
 export default function CustomerLayout() {
   const user = useAppSelector(selectCurrentUser);
@@ -92,21 +104,29 @@ export default function CustomerLayout() {
 
   const activeSection = CUSTOMER_NAV_ITEMS.find((item) => isCustomerNavItemActive(item, pathname));
   const heroWidth = hero?.width === 'narrow' ? 'max-w-[960px]' : 'max-w-[1200px]';
+  const holiday = isHolidayTheme();
 
   return (
-    <div className="flex min-h-screen flex-col bg-sd-page font-sd-body text-ink">
+    <div
+      className={cn('flex min-h-screen flex-col bg-sd-page font-sd-body text-ink', holiday && 'holiday-shell')}
+      data-theme={holidayThemeAttr()}
+    >
       <div className="sd-on-dark relative bg-sd-charcoal text-white">
         {/*
          * Decoration is clipped in its own layer, so the band itself never
          * clips the account menu that drops out of the header.
          */}
         <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
-          <OrbitRing />
+          {holiday ? <OrbitRing tone="holiday" /> : <OrbitRing />}
           <RedArc />
-          {hero?.speedLines && <SpeedLines />}
+          {hero?.speedLines && !holiday && <SpeedLines />}
+          <HolidaySnow />
+          <SnowBank />
         </div>
 
-        <header className="relative z-20 border-b border-white/8">
+        <header className={cn('relative z-20', !holiday && 'border-b border-white/8')}>
+          <HolidayLights />
+          <HolidayOrnaments className="top-full right-0" />
           <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-2.5 sm:px-6">
             <Link
               to={paths.customer.dashboard}
@@ -114,13 +134,23 @@ export default function CustomerLayout() {
               className="flex shrink-0 items-center gap-2 rounded-control"
             >
               <img src={sdMark} alt="" width={40} height={39} className="h-auto w-10" />
-              <img
-                src={sdWordmarkWhite}
-                alt="Spring Delivery"
-                width={83}
-                height={30}
-                className="h-[30px] w-auto"
-              />
+              {holiday ? (
+                <img
+                  src={sdWordmarkWhiteXmas}
+                  alt="Spring Delivery"
+                  width={82}
+                  height={44}
+                  className="-mt-[14px] h-[44px] w-auto"
+                />
+              ) : (
+                <img
+                  src={sdWordmarkWhite}
+                  alt="Spring Delivery"
+                  width={83}
+                  height={30}
+                  className="h-[30px] w-auto"
+                />
+              )}
             </Link>
 
             {/*

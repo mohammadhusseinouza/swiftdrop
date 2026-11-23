@@ -14,6 +14,7 @@ import type {
 } from '../../services/domain.types';
 import { formatDate, formatMoney } from '../../lib/format';
 import { paths } from '../../routes/paths';
+import { isHolidayTheme } from '../../lib/seasonalTheme';
 
 import { cn } from '../../components/ui/cn';
 import { LoadingState } from '../../components/feedback/LoadingState';
@@ -36,6 +37,14 @@ import {
   getOverviewTitleParts,
   isReadyForPayout,
 } from '../../components/customer/customerOverviewPresentation';
+import { FestiveIcon } from '../../components/seasonal/FestiveIcons';
+import {
+  getHolidayOverviewTitleParts,
+  holidayClass,
+  holidayCopy,
+  holidayOnly,
+  pickHeading,
+} from '../../components/seasonal/holidayCopy';
 
 /**
  * /customer/dashboard — Overview (Customer Portal Redesign Step 2, handoff §3.1).
@@ -58,6 +67,11 @@ import {
  * charcoal hero band; the link cards, the under-review notice and the two
  * panels overlap it. While the dashboard query loads or fails, the hero shows
  * only the header and the body shows the existing loading / error panel.
+ *
+ * Holiday theme (docs/holiday-theme/holiday-theme-handoff.md §5, only when
+ * isHolidayTheme()): "Happy holidays" script eyebrow, the holidayCopy greeting,
+ * a gift icon on Active orders, tree / bauble icons and candy-cane bands on the
+ * two panels. Figures, queries and every other word are unchanged.
  */
 const ORDERS_PARAMS = { view: 'active', page: 1, limit: 4 } as const;
 const TRANSACTIONS_PARAMS = { page: 1, limit: 5 } as const;
@@ -72,14 +86,18 @@ export default function CustomerDashboardPage() {
   const dashboard = useGetCustomerDashboardQuery();
   const now = useMemo(() => new Date(), []);
   const data = dashboard.data;
-  const heading = getOverviewTitleParts(data?.customer.name, now);
+  const holiday = isHolidayTheme();
+  const heading = holiday
+    ? getHolidayOverviewTitleParts(data?.customer.name)
+    : getOverviewTitleParts(data?.customer.name, now);
 
   return (
     <div className="flex flex-col gap-6">
       <CustomerHero speedLines>
         <CustomerPageHeader
           tone="dark"
-          eyebrow={formatOverviewDate(now)}
+          eyebrow={pickHeading(formatOverviewDate(now), holidayCopy.eyebrow, holiday)}
+          eyebrowStyle="script"
           title={heading.title}
           highlight={heading.highlight ?? undefined}
           lead="Here is where your orders and your money stand today."
@@ -117,6 +135,7 @@ export default function CustomerDashboardPage() {
             label="Active orders"
             value={data.activeOrders}
             hint="Still on their way"
+            decor={<FestiveIcon kind="gift" className="size-4" />}
           />
           <StatLinkCard
             to={`${paths.customer.orders}?view=delivered`}
@@ -222,6 +241,7 @@ function StatLinkCard({
   label,
   value,
   hint,
+  decor,
 }: {
   to: string;
   icon: LucideIcon;
@@ -229,6 +249,8 @@ function StatLinkCard({
   label: string;
   value: number;
   hint: string;
+  /** Holiday festive icon beside the label (renders nothing when the theme is off). */
+  decor?: ReactNode;
 }) {
   return (
     <Link to={to} className={cn(PANEL, 'sd-lift group flex flex-col justify-between gap-5 p-6')}>
@@ -243,7 +265,14 @@ function StatLinkCard({
       </div>
       <div>
         <p className="font-sd-display text-[2.75rem] leading-none font-bold tabular-nums text-sd-ink">{value}</p>
-        <p className="mt-2 text-sm font-semibold text-sd-ink">{label}</p>
+        {decor && isHolidayTheme() ? (
+          <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-sd-ink">
+            {decor}
+            {label}
+          </p>
+        ) : (
+          <p className="mt-2 text-sm font-semibold text-sd-ink">{label}</p>
+        )}
         <p className="text-[0.8125rem] text-sd-text-muted">{hint}</p>
       </div>
     </Link>
@@ -274,7 +303,8 @@ function OrdersInMotion() {
       titleStyle="title"
       tone="brand"
       action={<PanelLink to={`${paths.customer.orders}?view=active`}>View all</PanelLink>}
-      className="flex-[3_1_580px]"
+      icon={holidayOnly(<FestiveIcon kind="tree" />)}
+      className={cn('flex-[3_1_580px]', holidayClass('candy-cane'))}
     >
       {orders.isLoading ? (
         <LoadingState className="py-10" label="Loading active orders…" />
@@ -335,7 +365,8 @@ function WalletActivity() {
       titleStyle="title"
       tone="brand"
       action={<PanelLink to={paths.customer.wallet}>Open wallet</PanelLink>}
-      className="flex-[2_1_340px]"
+      icon={holidayOnly(<FestiveIcon kind="bauble" />)}
+      className={cn('flex-[2_1_340px]', holidayClass('candy-cane'))}
     >
       {transactions.isLoading ? (
         <LoadingState className="py-10" label="Loading wallet activity…" />

@@ -326,3 +326,125 @@ body {
     transform: none;
   }
 }
+
+/*
+ * Holiday theme overlay (docs/holiday-theme/holiday-theme-handoff.md §2, §3, §8).
+ *
+ * Additive and scoped: the tokens exist ONLY under [data-theme="holiday"],
+ * which is set on the Customer shell root and the AuthLayout root when
+ * VITE_SEASONAL_THEME=holiday (src/lib/seasonalTheme.ts). No sd-* / global
+ * token is changed. With the flag off no element carries the attribute and the
+ * seasonal components (src/components/seasonal/) render nothing, so none of
+ * the rules below match anything.
+ */
+[data-theme='holiday'] {
+  --holiday-pine: #0f2a20;
+  --holiday-pine-raised: #1c3d30;
+  --holiday-on-pine: #b9c9c0;
+  --holiday-on-pine-strong: #e6eee9;
+  --holiday-gold: #f5c542; /* text only on pine */
+  --holiday-gold-deep: #d4af37;
+  --holiday-green: #166534;
+  --holiday-green-50: #e7f3ec;
+  --holiday-bauble-green: #1e7a4c; /* decoration only */
+  --holiday-page: #f5f6f4;
+  --holiday-font-script: 'Mountains of Christmas', 'Saira', cursive;
+}
+
+/*
+ * Customer shell under the holiday theme (handoff §3 mapping table, §5). The
+ * `holiday-shell` class is added to the CustomerLayout root ONLY when the
+ * theme is on (AuthLayout does not get it — sign-in is H3). Inside it the
+ * brand colour tokens READ the holiday values: the band and its avatar read
+ * pine, on-dark text reads on-pine, the page reads the holiday page colour,
+ * and the positive-state greens (Delivered / Added / Completed) read holiday
+ * green. The base sd-* / success-* values are unchanged everywhere else.
+ */
+[data-theme='holiday'].holiday-shell {
+  --color-sd-charcoal: var(--holiday-pine);
+  --color-sd-charcoal-raised: var(--holiday-pine-raised);
+  --color-sd-on-dark: var(--holiday-on-pine);
+  --color-sd-on-dark-strong: var(--holiday-on-pine-strong);
+  --color-sd-page: var(--holiday-page);
+  --color-success-50: var(--holiday-green-50);
+  --color-success-700: var(--holiday-green);
+}
+
+@keyframes holiday-snowfall {
+  from {
+    transform: translate(0, -10px);
+  }
+  to {
+    transform: translate(40px, var(--holiday-snow-fall, 360px));
+  }
+}
+
+@keyframes holiday-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes holiday-swing {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+@layer components {
+  /* HolidaySnow flakes: duration / delay set per flake (negative delays). */
+  .holiday-flake {
+    animation: holiday-snowfall linear infinite;
+  }
+
+  /* HolidayLights bulbs: 2.4 s, offset 0 / .8 / 1.6 s by colour. */
+  .holiday-bulb {
+    animation: holiday-twinkle 2.4s ease-in-out infinite;
+  }
+
+  /* HolidayOrnaments: ±7° swing from the string's top, 3.6 s, staggered. */
+  .holiday-swing {
+    transform-origin: top center;
+    animation: holiday-swing 3.6s ease-in-out infinite;
+  }
+
+  /* Candy-cane top band (5 px; 4 px on order cards). Holiday scope only. */
+  [data-theme='holiday'] .candy-cane,
+  [data-theme='holiday'] .candy-cane-thin {
+    position: relative;
+    overflow: hidden;
+  }
+  [data-theme='holiday'] .candy-cane::before,
+  [data-theme='holiday'] .candy-cane-thin::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 5px;
+    background: repeating-linear-gradient(135deg, #d11f2a 0 10px, #ffffff 10px 20px);
+    pointer-events: none;
+  }
+  [data-theme='holiday'] .candy-cane-thin::before {
+    height: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holiday-flake,
+  .holiday-bulb,
+  .holiday-swing {
+    animation: none !important;
+    transition: none !important;
+  }
+  /* §8: the snow is hidden under reduced motion (also not rendered — HolidaySnow). */
+  .holiday-snow {
+    display: none !important;
+  }
+}

@@ -1,6 +1,8 @@
 # Holiday Theme — Design Handoff
 
 Status: **design proposal, pending approval** (not an approved implementation phase).
+**Prerequisite:** Brand Theme B1–B4 complete and approved (`docs/brand-theme/brand-theme-handoff.md`).
+This theme is an overlay on top of the brand theme, so it reuses the brand shell and components.
 Design source: the "Spring Delivery — Holiday edition" row on the Design canvas (artboards
 `Holiday · Sign in`, `Holiday · Overview`, `Holiday · My Orders`, `Holiday · Order Detail`,
 `Holiday · Wallet`, `Holiday · Profile`).
@@ -20,11 +22,11 @@ are placeholders.
 
 | # | Decision | Why | Options |
 |---|----------|-----|---------|
-| H-D1 | **Base identity.** The holiday theme sits on top of the Spring Delivery *brand* look from the canvas row "Spring Delivery brand": logo images, brand red, Saira headings, charcoal hero. That brand look is **not yet in code**. The code today follows the earlier "Midnight & Cobalt" handoff. | The holiday theme reuses the brand logo, red and type. | **A** implement the brand identity first, then the holiday theme as a seasonal overlay (recommended; a separate brand handoff is needed). **B** implement the holiday theme directly on today's look, swapping only the logo, colours and decoration listed here. |
+| H-D1 | **Base identity.** | — | **Resolved:** built on the brand theme (B1–B4), which is now in code. |
 | H-D2 | **How the theme is switched on.** | Seasonal UI must turn off cleanly. | **A** build/env flag `VITE_SEASONAL_THEME=holiday` (recommended: simple, no backend). **B** flag plus an automatic date window (for example 1 Dec – 6 Jan) evaluated on the client. **C** an Admin setting. That needs a backend setting and is out of this frontend-only scope. |
 | H-D3 | **Holiday script font** (Mountains of Christmas) for the "Happy holidays" eyebrow. | It adds a webfont download (one weight). | **A** use it (as designed). **B** keep Saira for the eyebrow too. |
 
-Everything below assumes H-D1 = A, H-D2 = A, H-D3 = A.
+Everything below assumes H-D2 = A and H-D3 = A.
 
 ---
 
@@ -70,6 +72,21 @@ bars, rings). Gold `#F5C542` is used for text only on pine.
 ## 3. Decoration components (new, `components/seasonal/`)
 
 All render nothing unless the holiday theme is active.
+
+**Mapping to the brand code (reuse, do not fork):**
+
+| Brand piece (exists) | Holiday behaviour |
+|---|---|
+| `CustomerLayout` hero band, `CustomerHero` | Band background becomes `--holiday-pine`. The header bottom line is replaced by `HolidayLights`. `HolidaySnow`, `HolidayOrnaments` and `SnowBank` render inside the band. |
+| `HeroDecor` → `OrbitRing` | Ring highlight colour becomes gold (§3 "Hero ring"). |
+| `HeroDecor` → `RedArc` | Unchanged. |
+| `HeroDecor` → `SpeedLines` | **Not rendered** while the holiday theme is on (snow replaces them). |
+| `BalanceHeroCard` `tone="red"` | Adds the snowflake watermark. |
+| `HeroStatTile`, dark `SegmentedTabs`, dark `StatusPill`, `UserMenu tone="dark"` | Unchanged, apart from colour tokens that read pine instead of charcoal. |
+| `StageProgress` / `CustomerJourney` | Done colour pine `#0F2A20`; the current-node pulse rule (Out for Delivery only) is unchanged. |
+| `BrandBadge`, success tones | Positive states use `--holiday-green` / `--holiday-green-50`. |
+| `brandFonts.ts` | Adds the Mountains of Christmas 700 font only when the holiday theme is on (H-D3). |
+| Login brand panel (`AuthLayout`) | Pine panel + lights along the top + snow + ornaments + white snow bank + holiday logo. |
 
 | Component | Spec |
 |---|---|
@@ -132,9 +149,9 @@ theme off restores the normal headlines exactly.
 | `sd-wordmark-white-xmas.png` | 441×237 | wordmark with the Santa hat on the S (holiday header) |
 | `sd-logo-white-xmas.png` | 512×560 | full logo with the hat on the S (holiday sign-in) |
 
-These were produced from the supplied logo PDF. They are transparent PNGs. Move them to
-`client/src/assets/brand/` (or `client/public/brand/`) during implementation. If a vector logo
-becomes available, regenerate them from it.
+These were produced from the supplied logo PDF. They are transparent PNGs. The non-holiday
+files are already in `client/src/assets/brand/` (Brand B1). Copy only the two `-xmas` files there
+in H1. If a vector logo becomes available, regenerate them from it.
 
 ---
 
@@ -157,8 +174,9 @@ becomes available, regenerate them from it.
 
 ## 9. Suggested implementation order (one session each, review between)
 
-1. **H1:** theme flag + `data-theme` plumbing + holiday tokens + assets + the five decoration
-   components (with unit tests for "renders nothing when off" and reduced motion).
+1. **H1:** theme flag + `data-theme` plumbing + holiday tokens + the two `-xmas` assets + the
+   decoration components + the holiday font (with unit tests for "renders nothing when off" and
+   reduced motion). Components are built but not placed.
 2. **H2:** apply to the Customer shell and the six pages (logo swap, hero, greens, candy-cane,
    icons, `holidayCopy`).
 3. **H3:** sign-in page + full regression (flag on/off), visual check at 390 / 768 / 1280 px,

@@ -9,6 +9,10 @@ export const ListDriverJobsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
   jobType: DriverJobTypeFilterSchema.optional(),
+  // Free-text search over the Driver's CURRENT jobs: order number, tracking
+  // code, receiver name / phone, and (for Collection jobs) the sender
+  // contact name / phone. Always ANDed with the driver-ownership predicates.
+  search: z.string().trim().min(1).max(200).optional(),
 });
 
 export type ListDriverJobsQuery = z.infer<typeof ListDriverJobsQuerySchema>;

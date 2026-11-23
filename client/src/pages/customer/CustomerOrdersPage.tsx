@@ -1,6 +1,6 @@
 import { useId, useMemo, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Package } from 'lucide-react';
+import { LayoutGrid, Package, SearchX, Table2 } from 'lucide-react';
 
 import { useGetCustomerOrdersQuery } from '../../services/customerOrdersApi';
 import { useGetCustomerDashboardQuery } from '../../services/customerDashboardApi';
@@ -15,6 +15,12 @@ import { CustomerHero } from '../../components/customer/CustomerHero';
 import { SegmentedTabs } from '../../components/customer/SegmentedTabs';
 import { CustomerPagination } from '../../components/customer/CustomerPagination';
 import { CustomerOrderCard } from '../../components/customer/CustomerOrderCard';
+import { CustomerOrdersTable } from '../../components/customer/CustomerOrdersTable';
+import { SearchInput } from '../../components/filters/SearchInput';
+import { cn } from '../../components/ui/cn';
+import { useUrlSearchQuery } from '../../lib/useUrlSearchQuery';
+import { holidayCopy } from '../../components/seasonal/holidayCopy';
+import { isHolidayTheme } from '../../lib/seasonalTheme';
 import {
   getCustomerOrderTabCounts,
   getCustomerOrdersHeroLead,
@@ -47,6 +53,11 @@ function parseView(sp: URLSearchParams): CustomerOrderView {
   const raw = sp.get('view');
   return raw && VIEW_IDS.has(raw) ? (raw as CustomerOrderView) : 'all';
 }
+type OrdersLayout = 'cards' | 'table';
+function parseLayout(sp: URLSearchParams): OrdersLayout {
+  return sp.get('layout') === 'table' ? 'table' : 'cards';
+}
+
 function parsePage(sp: URLSearchParams): number {
   const raw = Number(sp.get('page'));
   return Number.isInteger(raw) && raw > 0 ? raw : 1;
@@ -64,23 +75,31 @@ function parsePage(sp: URLSearchParams): number {
  * Brand look (docs/brand-theme/brand-theme-handoff.md §4.2): the header and
  * the tabs live in the charcoal hero band; the hero lead uses the same cached
  * dashboard counts and is omitted until they are loaded.
+ *
+ * Search (`?q=`) is server-side over the Customer's own orders and composes
+ * with the view tab; `?layout=table` switches the cards to a compact table.
+ * Tab counts stay the unfiltered totals.
  */
 export default function CustomerOrdersPage() {
   const [sp, setSp] = useSearchParams();
   const view = parseView(sp);
   const page = parsePage(sp);
+  const layout = parseLayout(sp);
   const panelId = useId();
+  const { input: searchInput, setInput: setSearchInput, search } = useUrlSearchQuery(sp, setSp);
 
-  const params = useMemo(() => ({ page, view }), [page, view]);
+  const params = useMemo(() => ({ page, view, search }), [page, view, search]);
   const query = useGetCustomerOrdersQuery(params);
   const summary = useGetCustomerDashboardQuery();
   const orders = query.data?.items ?? [];
   const meta = query.data?.meta;
 
   const heroLead = getCustomerOrdersHeroLead(summary.data);
+  // The All count comes from the All list's own total — not while a search
+  // narrows that list.
   const counts = getCustomerOrderTabCounts({
     view,
-    currentTotal: query.currentData?.meta.total,
+    currentTotal: search ? undefined : query.currentData?.meta.total,
     summary: summary.data,
   });
 
@@ -91,12 +110,22 @@ export default function CustomerOrdersPage() {
     next.delete('page');
     setSp(next);
   };
+  const selectLayout = (next: OrdersLayout) => {
+    const nextSp = new URLSearchParams(sp);
+    if (next === 'cards') nextSp.delete('layout');
+    else nextSp.set('layout', next);
+    setSp(nextSp, { replace: true });
+  };
   const setPage = (next: number) => {
     const nextSp = new URLSearchParams(sp);
     if (next <= 1) nextSp.delete('page');
     else nextSp.set('page', String(next));
     setSp(nextSp);
   };
+
+  // Holiday theme only: the holidayCopy headline overrides the brand one
+  // (handoff §5). Off: nothing is spread, so the brand headline stays exactly.
+  const holidayHeading = isHolidayTheme() ? holidayCopy.orders : undefined;
 
   return (
     <div className="flex flex-col gap-7">
@@ -106,6 +135,7 @@ export default function CustomerOrdersPage() {
           eyebrow="My orders"
           title="Every parcel,"
           highlight="at a glance."
+          {...holidayHeading}
           lead={heroLead ?? undefined}
           action={
             <SegmentedTabs
@@ -120,6 +150,21 @@ export default function CustomerOrdersPage() {
         />
       </CustomerHero>
 
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <SearchInput
+          value={searchInput}
+          onChange={setSearchInput}
+          label="Search your orders"
+          placeholder="Search by order number, tracking code, receiver or phone"
+          size="lg"
+          className="min-w-0 flex-1"
+        />
+        <div role="group" aria-label="Layout" className="inline-flex shrink-0 self-start rounded-[10px] border border-sd-line bg-card p-1 sm:self-auto">
+          <LayoutButton active={layout === 'cards'} onClick={() => selectLayout('cards')} icon={<LayoutGrid />} label="Cards" />
+          <LayoutButton active={layout === 'table'} onClick={() => selectLayout('table')} icon={<Table2 />} label="Table" />
+        </div>
+      </div>
+
       <div id={panelId} role="tabpanel" aria-label={`${VIEW_TABS.find((t) => t.id === view)?.label} orders`}>
         {query.isLoading ? (
           <StatePanel>
@@ -133,6 +178,15 @@ export default function CustomerOrdersPage() {
               onRetry={() => void query.refetch()}
             />
           </StatePanel>
+        ) : orders.length === 0 && search ? (
+          <StatePanel>
+            <EmptyState
+              className="py-16"
+              icon={<SearchX />}
+              title="No matching orders."
+              description={`Nothing matches “${search}”. Check the spelling or clear the search.`}
+            />
+          </StatePanel>
         ) : orders.length === 0 ? (
           <StatePanel>
             <EmptyState
@@ -144,13 +198,17 @@ export default function CustomerOrdersPage() {
           </StatePanel>
         ) : (
           <div className="flex flex-col gap-6">
-            <ul className="sd-stagger grid grid-cols-[repeat(auto-fill,minmax(min(100%,520px),1fr))] gap-5">
-              {orders.map((order) => (
-                <li key={order.id} className="min-w-0">
-                  <CustomerOrderCard order={order} />
-                </li>
-              ))}
-            </ul>
+            {layout === 'table' ? (
+              <CustomerOrdersTable orders={orders} />
+            ) : (
+              <ul className="sd-stagger grid grid-cols-[repeat(auto-fill,minmax(min(100%,520px),1fr))] gap-5">
+                {orders.map((order) => (
+                  <li key={order.id} className="min-w-0">
+                    <CustomerOrderCard order={order} />
+                  </li>
+                ))}
+              </ul>
+            )}
 
             {meta && meta.totalPages > 1 && (
               <CustomerPagination
@@ -171,4 +229,31 @@ export default function CustomerOrdersPage() {
 
 function StatePanel({ children }: { children: ReactNode }) {
   return <div className="rounded-2xl border border-sd-line bg-card shadow-sd-card">{children}</div>;
+}
+
+function LayoutButton({
+  active,
+  onClick,
+  icon,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: ReactNode;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        'inline-flex h-9 items-center gap-1.5 rounded-[7px] px-3 text-[0.8125rem] font-semibold transition-colors [&_svg]:size-4',
+        active ? 'bg-sd-ink text-white' : 'text-sd-text-2 hover:bg-sd-sunken',
+      )}
+    >
+      {icon}
+      {label}
+    </button>
+  );
 }

@@ -86,6 +86,16 @@ export async function listCustomerOrders(
   } else if (query.view === "delivered") {
     where.status = "DELIVERED";
   }
+  // `OR` is a sibling of the top-level customer_id key, so Prisma ANDs it
+  // with the ownership pin — a search can never widen the result set.
+  if (query.search) {
+    where.OR = [
+      { order_number: { contains: query.search, mode: "insensitive" } },
+      { tracking_code: { contains: query.search, mode: "insensitive" } },
+      { receiver_name: { contains: query.search, mode: "insensitive" } },
+      { receiver_phone: { contains: query.search, mode: "insensitive" } },
+    ];
+  }
 
   const [rows, total] = await Promise.all([
     prisma.orders.findMany({

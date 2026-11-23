@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { cn } from '../ui/cn';
+import { isHolidayTheme } from '../../lib/seasonalTheme';
 import { formatDateTime } from '../../lib/format';
 import { ReviewNotice } from './ReviewNotice';
 import { getTrackingStateWord } from './customerOrderDetailPresentation';
@@ -34,10 +35,28 @@ const CHIP: Record<TrackingStageState, string> = {
   upcoming: 'bg-sd-line-subtle text-sd-text-muted',
 };
 
+/*
+ * Holiday theme (docs/holiday-theme/holiday-theme-handoff.md §3 mapping, §5):
+ * done nodes and the done connector are pine instead of ink, and the "Done"
+ * chip uses holiday green. Words, stages and the pulse rule are unchanged.
+ */
+const HOLIDAY_CHIP: Record<TrackingStageState, string> = {
+  ...CHIP,
+  done: 'bg-(--holiday-green-50) text-(--holiday-green)',
+};
+const DONE_FILL = 'bg-sd-ink';
+const HOLIDAY_DONE_FILL = 'bg-(--holiday-pine)';
+
 function Node({ state, live }: { state: TrackingStageState; live: boolean }) {
   if (state === 'done') {
     return (
-      <span className="flex size-[30px] items-center justify-center rounded-full bg-sd-ink text-white">
+      <span
+        className={cn(
+          'flex size-[30px] items-center justify-center rounded-full',
+          isHolidayTheme() ? HOLIDAY_DONE_FILL : DONE_FILL,
+          'text-white',
+        )}
+      >
         <Check className="size-4" strokeWidth={2.5} />
       </span>
     );
@@ -62,6 +81,9 @@ export function CustomerJourney({
 }) {
   const stages = tracking.stages;
   const live = isJourneyLive(status);
+  const holiday = isHolidayTheme();
+  const chip = holiday ? HOLIDAY_CHIP : CHIP;
+  const doneFill = holiday ? HOLIDAY_DONE_FILL : DONE_FILL;
 
   return (
     <div className="flex flex-col gap-5">
@@ -76,7 +98,7 @@ export function CustomerJourney({
                 <span
                   className={cn(
                     'absolute top-[34px] bottom-1 left-[14px] w-0.5 rounded-full',
-                    stage.state === 'done' ? 'bg-sd-ink' : 'bg-sd-line',
+                    stage.state === 'done' ? doneFill : 'bg-sd-line',
                   )}
                   aria-hidden="true"
                 />
@@ -89,7 +111,7 @@ export function CustomerJourney({
                   <p className={cn('text-[0.9375rem] text-sd-ink', stage.state === 'upcoming' ? 'font-medium' : 'font-bold')}>
                     {stage.label}
                   </p>
-                  <span className={cn('inline-flex h-[22px] items-center rounded-[5px] px-2 text-xs font-semibold', CHIP[stage.state])}>
+                  <span className={cn('inline-flex h-[22px] items-center rounded-[5px] px-2 text-xs font-semibold', chip[stage.state])}>
                     {getTrackingStateWord(stage.state)}
                   </span>
                 </div>

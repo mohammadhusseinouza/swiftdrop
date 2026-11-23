@@ -19,6 +19,8 @@ import { CustomerHero } from '../../components/customer/CustomerHero';
 import { BalanceHeroCard } from '../../components/customer/BalanceHeroCard';
 import { DetailPanel } from '../../components/customer/DetailPanel';
 import { CustomerJourney } from '../../components/customer/CustomerJourney';
+import { FestiveIcon } from '../../components/seasonal/FestiveIcons';
+import { holidayClass, holidayOnly } from '../../components/seasonal/holidayCopy';
 import {
   getCollectionStageTone,
   getCustomerParcelIntakeLabel,
@@ -116,7 +118,10 @@ export default function CustomerOrderDetailPage() {
       </CustomerHero>
 
       <div className="sd-stagger flex flex-wrap items-start gap-5">
-        <DetailPanel title="Journey" titleStyle="title" tone="brand" className="flex-[3_1_520px]">
+        <DetailPanel title="Journey" titleStyle="title" tone="brand"
+          icon={holidayOnly(<FestiveIcon kind="tree" />)}
+          className={cn('flex-[3_1_520px]', holidayClass('candy-cane'))}
+        >
           <p className="-mt-3 mb-6 text-sm text-sd-text-2">{getJourneyLead(order.status)}</p>
           <CustomerJourney tracking={order.tracking} status={order.status} />
         </DetailPanel>
@@ -284,7 +289,7 @@ function DeliveringToPanel({ order }: { order: CustomerOrderDetail }) {
 function PaymentPanel({ order }: { order: CustomerOrderDetail }) {
   const p = order.payment;
   return (
-    <DetailPanel title="Payment" tone="brand">
+    <DetailPanel title="Payment" tone="brand" className={holidayClass('candy-cane')}>
       <dl className="-my-2.5">
         <Row label="Payment type">{getPaymentTypePresentation(p.type).label}</Row>
         <Row label="Order amount">{formatMoney(p.orderAmount)}</Row>

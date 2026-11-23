@@ -3,6 +3,7 @@ import { LayoutDashboard, Truck, User, type LucideIcon } from 'lucide-react';
 
 import { OrbitRing, RedArc, SpeedLines } from '../components/customer/HeroDecor';
 import '../components/customer/brandFonts';
+import { holidayThemeAttr } from '../lib/seasonalTheme';
 import sdLogoWhite from '../assets/brand/sd-logo-white.png';
 
 /**
@@ -26,7 +27,7 @@ const ROLE_LABELS: ReadonlyArray<{ label: string; icon: LucideIcon }> = [
 
 export default function AuthLayout() {
   return (
-    <div className="flex min-h-screen flex-wrap content-start bg-sd-page font-sd-body text-sd-ink md:flex-nowrap md:content-stretch">
+    <div className="flex min-h-screen flex-wrap content-start bg-sd-page font-sd-body text-sd-ink md:flex-nowrap md:content-stretch" data-theme={holidayThemeAttr()}>
       <section
         aria-label="Spring Delivery"
         className="relative isolate flex flex-[1_1_100%] flex-col overflow-hidden bg-sd-charcoal px-6 py-8 text-white md:flex-[1_1_520px] md:px-14 md:py-12"

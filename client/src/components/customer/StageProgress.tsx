@@ -1,4 +1,5 @@
 import { cn } from '../ui/cn';
+import { isHolidayTheme } from '../../lib/seasonalTheme';
 import { getCustomerStatusPresentation } from '../orders/orderStatus';
 import {
   getCustomerStageLabels,
@@ -46,6 +47,9 @@ const BRAND_SEGMENTS = {
   exception: 'bg-line-strong',
 } as const;
 
+/** Holiday theme (handoff §5): done segments on white cards are pine instead of ink. */
+const HOLIDAY_BRAND_SEGMENTS = { ...BRAND_SEGMENTS, done: 'bg-(--holiday-pine)' } as const;
+
 /**
  * Four-segment customer progress bar (handoff §2 / §3.2). The bar itself is
  * decorative (`aria-hidden`); the stage is always also given as text.
@@ -83,7 +87,7 @@ export function StageProgress({
    * logic; the filled count is the same as the light bar's).
    */
   const brandSegmentClass = (i: number) => {
-    const look = dark ? DARK_SEGMENTS : BRAND_SEGMENTS;
+    const look = dark ? DARK_SEGMENTS : isHolidayTheme() ? HOLIDAY_BRAND_SEGMENTS : BRAND_SEGMENTS;
     if (i >= filled) return look.upcoming;
     if (isException) return look.exception;
     if (stage === 4) return 'bg-success-700';

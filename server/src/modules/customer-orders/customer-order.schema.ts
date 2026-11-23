@@ -18,6 +18,9 @@ export const ListCustomerOrdersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
   view: CustomerOrderViewSchema.optional().default("all"),
+  // Free-text search over the Customer's OWN orders (order number, tracking
+  // code, receiver name / phone). Always ANDed with the pinned customer_id.
+  search: z.string().trim().min(1).max(200).optional(),
 });
 
 export type CustomerOrderView = z.infer<typeof CustomerOrderViewSchema>;

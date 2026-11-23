@@ -10,6 +10,8 @@ import {
   getCustomerParcelIntakeLabel,
 } from './customerOrderPresentation';
 import { formatDate, formatMoney } from '../../lib/format';
+import { cn } from '../ui/cn';
+import { holidayClass } from '../seasonal/holidayCopy';
 import type { CustomerOrderSummary } from '../../services/domain.types';
 
 /**
@@ -29,7 +31,11 @@ export function CustomerOrderCard({ order }: { order: CustomerOrderSummary }) {
 
   return (
     <article
-      className="sd-lift flex h-full flex-col gap-5 rounded-2xl border border-sd-line bg-card p-5 shadow-sd-card sm:p-6"
+      className={cn(
+        'sd-lift flex h-full flex-col gap-5 rounded-2xl border border-sd-line bg-card p-5 shadow-sd-card sm:p-6',
+        // Holiday theme only: 4 px candy-cane band (handoff §5 My Orders).
+        holidayClass('candy-cane-thin'),
+      )}
       aria-label={`Order ${order.orderNumber}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">

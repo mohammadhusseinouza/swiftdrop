@@ -16,15 +16,26 @@ export interface HeroDecorProps {
   className?: string;
 }
 
+export interface OrbitRingProps extends HeroDecorProps {
+  /**
+   * `holiday`: the top-edge highlight is gold `rgba(245,197,66,.55)` on pine
+   * (docs/holiday-theme/holiday-theme-handoff.md §3 "Hero ring"). Omitted:
+   * the brand ring, unchanged.
+   */
+  tone?: 'holiday';
+}
+
 /** 680 px ring, steel-grey with a brighter top edge, turning once per 60 s. */
-export function OrbitRing({ className }: HeroDecorProps) {
+export function OrbitRing({ className, tone }: OrbitRingProps) {
   return (
     <span
       aria-hidden="true"
       data-decor="orbit-ring"
       className={cn(
         DECOR,
-        'sd-orbit rounded-full border-2 border-[rgba(207,216,220,0.10)] border-t-[rgba(207,216,220,0.35)]',
+        tone === 'holiday'
+          ? 'sd-orbit rounded-full border-2 border-[rgba(207,216,220,0.10)] border-t-[rgba(245,197,66,0.55)]'
+          : 'sd-orbit rounded-full border-2 border-[rgba(207,216,220,0.10)] border-t-[rgba(207,216,220,0.35)]',
         className ?? '-top-[260px] -right-[180px] size-[680px]',
       )}
     />

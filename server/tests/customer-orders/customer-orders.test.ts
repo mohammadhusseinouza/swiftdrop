@@ -154,7 +154,7 @@ describe("Customer Portal — My Orders (Phase 13.2)", () => {
     customerBId = await seedCustomerRecord(admin.id, { name: "Orders Customer B", portalUserId: customerBUser.id });
     customerRecordIds.push(customerAId, customerBId);
 
-    collectionDriverId = await seedDriverRecord(driverUser.id, { driverNumber: "PH132-COLLDRV" });
+    collectionDriverId = await seedDriverRecord(driverUser.id, { driverNumber: `PH132-COLLDRV-${Date.now().toString(36)}` });
     driverRecordIds.push(collectionDriverId);
 
     // ---- Customer B: one order that must never appear in A's list --------
@@ -269,6 +269,72 @@ describe("Customer Portal — My Orders (Phase 13.2)", () => {
       assert.equal((await list(tokens.customerA, "?limit=101")).status, 400);
       assert.equal((await list(tokens.customerA, "?page=0")).status, 400);
       assert.equal((await list(tokens.customerA, "?view=bogus")).status, 400);
+    });
+  });
+
+  // ===========================================================
+  // Search (order number / tracking / receiver name / phone)
+  // ===========================================================
+  describe("search", () => {
+    let searchToken: string;
+    const ids: Record<string, string> = {};
+    let bOrderId: string;
+
+    before(async () => {
+      const u = await createTestUser("CUSTOMER");
+      userIds.push(u.id);
+      const cid = await seedCustomerRecord(admin.id, { name: "Search Customer", portalUserId: u.id });
+      customerRecordIds.push(cid);
+      searchToken = (await loginTestUser(app, u.email, u.password)).accessToken as string;
+
+      const mk = async (o: Parameters<typeof seedTestOrder>[2]) => {
+        const id = await seedTestOrder(cid, admin.id, { areaId: area.id, areaName: area.name, ...o });
+        orderIds.push(id);
+        return id;
+      };
+      ids.zelda = await mk({ receiverName: "Zelda Searchable", receiverPhone: "+96171111111" });
+      ids.other = await mk({ receiverName: "Someone Else", receiverPhone: "+96172222222" });
+      ids.zeldaDelivered = await mk({
+        receiverName: "zelda searchable two",
+        status: "DELIVERED",
+        deliveredAt: new Date(),
+      });
+      // Another Customer's order with the same receiver name — never visible.
+      bOrderId = await seedTestOrder(customerBId, admin.id, {
+        areaId: area.id,
+        areaName: area.name,
+        receiverName: "Zelda Searchable",
+      });
+      orderIds.push(bOrderId);
+    });
+
+    const idsOf = (res: { body: { data: { id: string }[] } }) => new Set(res.body.data.map((o) => o.id));
+
+    test("receiver name, case-insensitive, own orders only", async () => {
+      const res = await list(searchToken, "?search=ZELDA&limit=100");
+      assert.equal(res.status, 200);
+      assert.deepEqual(idsOf(res), new Set([ids.zelda, ids.zeldaDelivered]));
+      assert.equal(res.body.meta.total, 2);
+      assert.ok(!idsOf(res).has(bOrderId));
+    });
+
+    test("receiver phone, order number and tracking code", async () => {
+      assert.deepEqual(idsOf(await list(searchToken, "?search=72222222")), new Set([ids.other]));
+      const row = await prisma.orders.findUniqueOrThrow({
+        where: { id: ids.other },
+        select: { order_number: true, tracking_code: true },
+      });
+      assert.deepEqual(idsOf(await list(searchToken, `?search=${row.order_number}`)), new Set([ids.other]));
+      assert.deepEqual(idsOf(await list(searchToken, `?search=${row.tracking_code}`)), new Set([ids.other]));
+    });
+
+    test("composes with view; no match -> empty page; blank -> 400", async () => {
+      const delivered = await list(searchToken, "?search=zelda&view=delivered");
+      assert.deepEqual(idsOf(delivered), new Set([ids.zeldaDelivered]));
+      const none = await list(searchToken, "?search=no-such-order-xyz");
+      assert.equal(none.status, 200);
+      assert.equal(none.body.meta.total, 0);
+      assert.equal((await list(searchToken, "?search=%20")).status, 400);
     });
   });
 

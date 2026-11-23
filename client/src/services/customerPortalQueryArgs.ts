@@ -14,6 +14,8 @@ import type { CustomerOrderView, CustomerWalletTransactionFilter } from './domai
 
 export interface ListCustomerOrdersParams extends PaginationParams {
   view?: CustomerOrderView;
+  /** Server-side free-text search (order number, tracking code, receiver name / phone). */
+  search?: string;
 }
 
 export interface ListCustomerWalletTransactionsParams extends PaginationParams {
@@ -23,8 +25,8 @@ export interface ListCustomerWalletTransactionsParams extends PaginationParams {
 export type ListCustomerPayoutsParams = PaginationParams;
 
 export function customerOrdersRequest(params: ListCustomerOrdersParams | void) {
-  const { page, limit, view } = params ?? {};
-  return { url: '/customer/me/orders', params: cleanParams({ page, limit, view }) };
+  const { page, limit, view, search } = params ?? {};
+  return { url: '/customer/me/orders', params: cleanParams({ page, limit, view, search }) };
 }
 
 export function customerWalletTransactionsRequest(

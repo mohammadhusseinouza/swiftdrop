@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '../ui/cn';
 import { formatMoney } from '../../lib/format';
+import { SnowflakeWatermark } from '../seasonal/SnowflakeWatermark';
 
 export interface BalanceHeroCardProps {
   children: ReactNode;
@@ -27,6 +28,8 @@ export function BalanceHeroCard({ children, tone = 'chrome', className }: Balanc
           className,
         )}
       >
+        {/* Holiday theme only (handoff §3 mapping): renders nothing when off. */}
+        <SnowflakeWatermark />
         {children}
       </section>
     );
