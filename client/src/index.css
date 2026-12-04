@@ -354,7 +354,7 @@ body {
 /*
  * Customer shell under the holiday theme (handoff §3 mapping table, §5). The
  * `holiday-shell` class is added to the CustomerLayout root ONLY when the
- * theme is on (AuthLayout does not get it — sign-in is H3). Inside it the
+ * theme is on (the sign-in panel has its own `holiday-signin` scope below). Inside it the
  * brand colour tokens READ the holiday values: the band and its avatar read
  * pine, on-dark text reads on-pine, the page reads the holiday page colour,
  * and the positive-state greens (Delivered / Added / Completed) read holiday
@@ -368,6 +368,18 @@ body {
   --color-sd-page: var(--holiday-page);
   --color-success-50: var(--holiday-green-50);
   --color-success-700: var(--holiday-green);
+}
+
+/*
+ * Sign-in brand panel under the holiday theme (handoff §3 "Login brand panel",
+ * §5 Sign-in). `holiday-signin` is added to the AuthLayout <section> ONLY when
+ * the theme is on, so only that panel reads pine; the form side keeps the
+ * brand tokens. The base sd-* values are unchanged everywhere else.
+ */
+[data-theme='holiday'] .holiday-signin {
+  --color-sd-charcoal: var(--holiday-pine);
+  --color-sd-on-dark: var(--holiday-on-pine);
+  --color-sd-on-dark-strong: var(--holiday-on-pine-strong);
 }
 
 @keyframes holiday-snowfall {

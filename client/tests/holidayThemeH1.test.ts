@@ -177,7 +177,7 @@ describe('decoration components', () => {
     assert.ok(m.includes('stroke="#FFFFFF"') && m.includes('stroke-opacity="0.18"') && m.includes('-z-10'));
   });
 
-  test('placed only in the Customer shell and pages (H2); never in sign-in, Management or Driver', () => {
+  test('placed only in the Customer shell and pages (H2) and the sign-in layout (H3); never in Management or Driver', () => {
     const users: string[] = [];
     const walk = (dir: string) => {
       for (const name of readdirSync(dir)) {
@@ -188,7 +188,7 @@ describe('decoration components', () => {
     };
     walk(new URL('../src', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
     assert.ok(users.length > 0);
-    for (const u of users) assert.match(u, /^(layouts\/CustomerLayout\.tsx|components\/customer\/|pages\/customer\/)/, u);
+    for (const u of users) assert.match(u, /^(layouts\/CustomerLayout\.tsx|layouts\/AuthLayout\.tsx|components\/customer\/|pages\/customer\/)/, u);
   });
 });
 

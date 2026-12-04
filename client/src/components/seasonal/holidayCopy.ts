@@ -15,6 +15,8 @@ export const holidayCopy = {
   greeting: "Season's greetings",
   /** My Orders H1. */
   orders: { title: 'Every parcel,', highlight: 'wrapped and on its way.' },
+  /** Sign-in brand panel H2 (the eyebrow there is `eyebrow` above). */
+  signin: { title: 'Every parcel,', highlight: 'home for the holidays.' },
 } as const;
 
 export interface HeadingParts {
