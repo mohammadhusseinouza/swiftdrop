@@ -286,6 +286,24 @@ export function CustomerFormDialog({
               {...register('portalPassword')}
             />
           )}
+          {isEdit && (
+            <label className="flex items-start gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 rounded border-line accent-brand-600"
+                {...register('orderRequestsEnabled')}
+              />
+              <span>
+                <span className="block font-medium text-ink">Can submit order requests</span>
+                <span className="block text-xs text-ink-muted">
+                  Lets the customer send order requests from the Customer Portal for your team to
+                  review and convert. Turning it off only stops new requests; pending ones stay in
+                  the queue.
+                  {!hasPortalAccount && ' It has no effect until the customer has a portal login.'}
+                </span>
+              </span>
+            </label>
+          )}
         </FormSection>
 
         <FormSection title="Default delivery">

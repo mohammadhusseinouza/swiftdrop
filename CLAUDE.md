@@ -976,6 +976,8 @@ Calculated money shown on forms is preview-only until validated/recalculated by 
 /management/dashboard
 /management/orders
 /management/orders/new
+/management/orders/requests
+/management/orders/requests/:id
 /management/orders/:id
 /management/customers
 /management/customers/:id
@@ -1030,6 +1032,8 @@ Do not expose unrelated or unauthorized financial/management data.
 /customer/dashboard
 /customer/orders
 /customer/orders/:id
+/customer/requests/new
+/customer/requests/:id
 /customer/wallet
 /customer/transactions
 /customer/payouts
@@ -1700,6 +1704,21 @@ Details, scope and review gates: `/docs/implementation-plan.md` §63. Each FR su
 session with a human review gate. FR.4, FR.6 and FR.11 are mandatory deep financial review
 gates. Activation stays disabled until production cutover is explicitly authorized.
 
+## Customer Order Requests Track (OR)
+
+```text
+OR.1 Documentation                                  (documentation only)
+OR.2 Database / Prisma + additive migration
+OR.3 Backend — customer side (access switch + customer endpoints)
+OR.4 Backend — management side (queue, reject, atomic convert)
+OR.5 Management UI (CreateOrderForm extraction first)
+OR.6 Customer Portal UI
+OR.7 Regression
+```
+
+Details, scope and review gates: `/docs/implementation_plan.md` §64. Each OR sub-phase is one
+session with a human review gate. OR.4 is a deep review gate (conversion atomicity).
+
 Do not renumber, merge, or skip sub-phases without explicit instruction.
 
 ---
@@ -2180,7 +2199,8 @@ Deferred beyond V1 unless separately requested:
 - barcode / QR workflows
 - advanced shipping labels
 - invoices
-- customer-created delivery orders
+- customer-created delivery orders (customers may submit order *requests* that an employee
+  converts — Section 78; direct customer order creation stays deferred)
 - customer payout request workflow
 - advanced analytics
 - Excel/PDF export
@@ -2621,3 +2641,70 @@ Business rules: `docs/requirements.md` §56. Migration `20261029000000_customer_
   server test compares the client source). The normalizer stays wider than the format rule so
   historical phones keep matching. Edit Order sends a receiver phone only when it changed, so an
   untouched historical phone that predates the rule never fails validation.
+
+---
+
+# 78. Customer Order Requests (OR track)
+
+Business rules: `docs/requirements.md` §57. Roadmap and database contract:
+`docs/implementation_plan.md` §64. Pages: `docs/page_structure.md` §51. Working plan:
+`docs/customer_self_enterorder.md`.
+**Status: OR.1 (documentation) and OR.2 (database: additive migration
+`20261204000000_customer_order_requests`, applied to the local dev DB only via `prisma db execute`
+after a backup; not applied to production) are done (pending approval). OR.3 is done (pending
+approval): the access switch (`orderRequestsEnabled` on `PATCH /customers/:id`) and the customer
+endpoints in `server/src/modules/customer-order-requests/`. OR.4 is done (pending approval): the
+review queue in `server/src/modules/order-requests/` (`/api/v1/order-requests`: list, pending-count,
+detail, reject, convert), the `createOrder` `onCreatedTx` hook and `sourceRequest` on
+`GET /orders/:id`. OR.5 is done (pending approval): Management UI — `CreateOrderForm` extracted from
+`CreateOrderPage` (Create Order behaviour unchanged) and reused by the review page
+(`client/src/pages/management/order-requests/`), Order Requests nav item with a pending badge, the
+customer switch in the Edit Customer dialog and Overview, and the "Created from request" link on
+Order Detail. OR.6 is done (pending approval): Customer Portal — "Your requests" on My Orders
+(`CustomerRequestsSection`, hidden for customers without the feature), `/customer/requests/new`
+and `/customer/requests/:id` (`client/src/pages/customer/requests/`), plain wording in
+`customerRequestPresentation.ts`. OR.7 is done (pending approval): full backend suite 2536 / 2536,
+client 567 / 567, typecheck + build, browser checks at 390 / 768 / 1280. The OR track is complete
+pending approval; the migration is applied to the local dev DB only (production via the normal
+deploy), and the switch is off for every customer by default.** Error reasons follow the project convention: a generic `code` (`FORBIDDEN` /
+`CONFLICT`) with the specific reason in `error.details.reason`.
+
+Mandatory rules:
+
+- **A request is not an order.** It lives in `customer_order_requests`; it never writes to
+  `orders`, has no order number / tracking code / order status / driver / financial effect, and
+  never appears in orders lists, dashboards, reports, finance or the Driver Portal.
+- **Per-customer switch** `customers.order_requests_enabled` (default `false`), changed only with
+  `customers.update`, audited. Off blocks **new** submissions only; pending requests stay
+  cancellable by the customer and reviewable by employees.
+- **Customer side** (`/api/v1/customer/me/order-requests…`): `authenticate` →
+  `requirePortal("customer")` → `authorize("customer.order_requests.manage_own")`; the customer
+  comes from the authenticated identity (`getCustomerProfileForUser`), never from the client
+  (Section 9). Another customer's request → 404. Submitting needs an active customer and the switch
+  on (else 403, reason `ORDER_REQUESTS_DISABLED`). Soft cap: 50 PENDING per customer (409, reason
+  `ORDER_REQUEST_LIMIT_REACHED`). No edit endpoint;
+  cancel only while PENDING (conditional update, 409 otherwise). Customer DTOs never contain
+  reviewer identity or internal financial fields.
+- **Customer input is not authoritative.** The customer enters receiver, package, order amount,
+  pickup preference (a preference only) and notes. Order type, fees, payment type/methods, prepaid
+  amounts, parcel intake method and drivers are set by the employee at conversion.
+- **Management side** (`/api/v1/order-requests`): every endpoint requires `orders.create`;
+  assigning a driver at conversion additionally requires `orders.assign` (same check as
+  `POST /orders`). Reject requires a non-blank reason.
+- **Conversion goes through `createOrder` only**, via an optional `onCreatedTx(tx, order)` hook that
+  runs inside its transaction and performs a conditional `PENDING → CONVERTED` update. No rows →
+  409 (reason `ORDER_REQUEST_NOT_PENDING`) and the whole order rolls back; a P2002 on the UNIQUE
+  `converted_order_id` is also mapped to that 409 (never a 500). The customer is forced from the
+  request. The hook may run more than once (identifier-collision retry); each attempt is rolled
+  back. `POST /orders` without the hook must behave exactly as before.
+- **The employee's values are final; the request is immutable.** Conversion never rewrites the
+  request's customer-entered columns. The order is linked only by
+  `customer_order_requests.converted_order_id` (no new `orders` column); the management order
+  detail (`GET /orders/:id` only; `POST` / `PATCH` responses are unchanged) exposes `sourceRequest`
+  to `orders.create` users only.
+- **Request numbers** `REQ-<YYYYMMDD>-<random>` (not a sequence), UNIQUE, bounded retry.
+- **Permission** `customer.order_requests.manage_own` is granted to CUSTOMER and ADMIN (ADMIN holds
+  every permission); the role matrix never makes a `customer.*` code assignable to DISPATCHER /
+  FINANCE, and `db-inspect` flags any other grant. The catalog is 36 since OR.2.
+- No rate limiter in this track (Phase 16). Do not add notifications, customer editing, or direct
+  customer order creation.

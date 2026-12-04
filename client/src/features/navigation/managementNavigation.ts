@@ -4,6 +4,7 @@ import {
   Banknote,
   ChartColumn,
   FileSearch,
+  Inbox,
   Fuel,
   HandCoins,
   Landmark,
@@ -93,6 +94,16 @@ export const MANAGEMENT_NAVIGATION: readonly ManagementNavGroup[] = [
         to: '/management/orders/new',
         permission: P.ORDERS_CREATE,
         icon: PlusCircle,
+        indent: true,
+      },
+      {
+        // Customer Order Requests review queue (OR.5). The layout adds the
+        // pending-count badge.
+        id: 'order-requests',
+        label: 'Order Requests',
+        to: '/management/orders/requests',
+        permission: P.ORDERS_CREATE,
+        icon: Inbox,
         indent: true,
       },
       {

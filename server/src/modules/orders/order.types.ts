@@ -145,6 +145,9 @@ export interface OrderFinancialEvent {
 
 export interface OrderDetail {
   id: string;
+  // OR.4 — only on GET /orders/:id: the customer order request this order was
+  // converted from, for orders.create users (null otherwise / when none).
+  sourceRequest?: { id: string; requestNumber: string } | null;
   orderNumber: string;
   trackingCode: string;
   orderType: string;

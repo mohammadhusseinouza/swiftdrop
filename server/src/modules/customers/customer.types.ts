@@ -14,6 +14,9 @@ export interface CustomerSummary {
   area: CustomerAreaSummary | null;
   hasPortalAccount: boolean;
   isActive: boolean;
+  // Customer Order Requests switch (requirements §57.1). Operational, not
+  // financial — available to every customers.read caller.
+  orderRequestsEnabled: boolean;
   // Operational (NOT financial) — count of this customer's non-terminal
   // orders (ORDER_ACTIVE_STATUSES). Batched per result page, never N+1
   // (Phase 11.6 correction). Available to every customers.read caller.

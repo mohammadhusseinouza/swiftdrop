@@ -13,6 +13,7 @@ export const FINANCIAL_RELEASE_MIGRATION = "20261016000000_settlement_financial_
 export const FINANCIAL_RELEASE_SETTING_KEY = "financial_release.settlement_mode_enabled";
 export const HISTORICAL_RECONCILIATION_MIGRATION = "20261025000000_driver_cash_historical_reconciliation_foundation";
 export const HISTORICAL_OWNERSHIP_MIGRATION = "20261026000000_historical_ownership_liability_foundation";
+export const ORDER_REQUESTS_MIGRATION = "20261204000000_customer_order_requests";
 
 /** Hostname / database only — never user, password or query parameters. */
 export function describeTarget(url) {
@@ -155,6 +156,24 @@ const HO_CONSTRAINTS = [
   "hl_resolution_binding_fkey",
 ];
 
+// OR.2 customer order requests (additive; a request is not an order, posts nothing).
+const OR_TYPES = ["OrderRequestStatus"];
+const OR_TABLES = ["customer_order_requests"];
+const OR_COLUMNS = ["customers.order_requests_enabled"];
+const OR_UNIQUE_INDEXES = ["customer_order_requests_request_number_key", "customer_order_requests_converted_order_id_key"];
+const OR_CONSTRAINTS = [
+  "customer_order_requests_customer_id_fkey",
+  "customer_order_requests_submitted_by_user_id_fkey",
+  "customer_order_requests_receiver_area_id_fkey",
+  "customer_order_requests_reviewed_by_id_fkey",
+  "customer_order_requests_converted_order_id_fkey",
+  "cor_converted_order_chk",
+  "cor_rejection_reason_chk",
+  "cor_order_amount_chk",
+  "cor_package_count_chk",
+];
+const OR_PERMISSION = "customer.order_requests.manage_own";
+
 /**
  * State-aware checks for the migrations that follow the 0_init baseline.
  *
@@ -175,6 +194,7 @@ export async function migrationStateChecks(client, history) {
     [FINANCIAL_RELEASE_MIGRATION]: applied.has(FINANCIAL_RELEASE_MIGRATION) ? "applied" : "pending",
     [HISTORICAL_RECONCILIATION_MIGRATION]: applied.has(HISTORICAL_RECONCILIATION_MIGRATION) ? "applied" : "pending",
     [HISTORICAL_OWNERSHIP_MIGRATION]: applied.has(HISTORICAL_OWNERSHIP_MIGRATION) ? "applied" : "pending",
+    [ORDER_REQUESTS_MIGRATION]: applied.has(ORDER_REQUESTS_MIGRATION) ? "applied" : "pending",
   };
 
   const cdcTable = !!(await val("select to_regclass('public.company_direct_collections')::text"));
@@ -238,6 +258,15 @@ export async function migrationStateChecks(client, history) {
     ho_unique_indexes: (await rows(`select c.relname from pg_index i join pg_class c on c.oid=i.indexrelid where c.relnamespace='public'::regnamespace and i.indisunique and c.relname in (${HO_UNIQUE_INDEXES.map((t) => "'" + t + "'").join(",")}) order by 1`)).map((r) => r.relname),
     ho_constraints: (await rows(`select conname from pg_constraint where connamespace='public'::regnamespace and conname in (${HO_CONSTRAINTS.map((t) => "'" + t + "'").join(",")}) order by 1`)).map((r) => r.conname),
     ho_triggers: await val(`select count(*)::int from pg_trigger t join pg_class c on c.oid=t.tgrelid where not t.tgisinternal and c.relname in (${HO_TABLES.map((t) => "'" + t + "'").join(",")})`),
+    // customer order requests (OR.2)
+    or_types: (await rows(`select typname from pg_type where typnamespace='public'::regnamespace and typname in (${OR_TYPES.map((t) => "'" + t + "'").join(",")}) order by 1`)).map((r) => r.typname),
+    or_tables: (await rows(`select t from unnest(array[${OR_TABLES.map((t) => "'" + t + "'").join(",")}]) t where to_regclass('public.'||t) is not null order by 1`)).map((r) => r.t),
+    or_columns: (await rows(`select table_name||'.'||column_name c from information_schema.columns where table_schema='public' and table_name||'.'||column_name in (${OR_COLUMNS.map((t) => "'" + t + "'").join(",")}) order by 1`)).map((r) => r.c),
+    or_unique_indexes: (await rows(`select c.relname from pg_index i join pg_class c on c.oid=i.indexrelid where c.relnamespace='public'::regnamespace and i.indisunique and c.relname in (${OR_UNIQUE_INDEXES.map((t) => "'" + t + "'").join(",")}) order by 1`)).map((r) => r.relname),
+    or_constraints: (await rows(`select conname from pg_constraint where connamespace='public'::regnamespace and conname in (${OR_CONSTRAINTS.map((t) => "'" + t + "'").join(",")}) order by 1`)).map((r) => r.conname),
+    or_permission: (await val(`select count(*)::int from permissions where code='${OR_PERMISSION}'`)) > 0,
+    // Grants to roles other than ADMIN / CUSTOMER would let a management role act in the customer portal namespace.
+    or_permission_foreign_roles: await val(`select count(*)::int from role_permissions rp join permissions p on p.id=rp.permission_id join roles r on r.id=rp.role_id where p.code='${OR_PERMISSION}' and r.code not in ('ADMIN','CUSTOMER')`),
   };
 
   const problems = [];
@@ -320,6 +349,19 @@ export async function migrationStateChecks(client, history) {
     if (facts.ho_triggers) problems.push(`historical-ownership tables carry ${facts.ho_triggers} trigger(s); none are expected`);
   }
 
+  const orPresent = facts.or_types.length + facts.or_tables.length + facts.or_columns.length + facts.or_unique_indexes.length + facts.or_constraints.length + (facts.or_permission ? 1 : 0);
+  if (state[ORDER_REQUESTS_MIGRATION] === "pending") {
+    if (orPresent) problems.push(`order-requests migration pending but ${orPresent} of its objects already exist (partial application — investigate before deploy)`);
+  } else {
+    for (const t of OR_TYPES) if (!facts.or_types.includes(t)) problems.push(`order-requests migration applied but enum ${t} is missing`);
+    for (const t of OR_TABLES) if (!facts.or_tables.includes(t)) problems.push(`order-requests migration applied but table ${t} is missing`);
+    for (const c of OR_COLUMNS) if (!facts.or_columns.includes(c)) problems.push(`order-requests migration applied but column ${c} is missing`);
+    for (const i of OR_UNIQUE_INDEXES) if (!facts.or_unique_indexes.includes(i)) problems.push(`order-requests migration applied but unique index ${i} is missing`);
+    for (const c of OR_CONSTRAINTS) if (!facts.or_constraints.includes(c)) problems.push(`order-requests migration applied but constraint ${c} is missing`);
+    if (!facts.or_permission) problems.push(`order-requests migration applied but permission ${OR_PERMISSION} is missing`);
+  }
+  if (facts.or_permission_foreign_roles) problems.push(`${OR_PERMISSION} is granted to ${facts.or_permission_foreign_roles} role(s) other than ADMIN / CUSTOMER`);
+
   return { state, facts, problems };
 }
 
@@ -340,6 +382,7 @@ export function summarizeFacts(f) {
     fr_activation: f.fr_setting ? f.fr_setting.value : "absent",
     hr_objects: `${f.hr_types.length}/${HR_TYPES.length} enums, ${f.hr_tables.length}/${HR_TABLES.length} tables, ${f.hr_unique_indexes.length}/${HR_UNIQUE_INDEXES.length} unique indexes, ${f.hr_constraints.length}/${HR_CONSTRAINTS.length} constraints`,
     ho_objects: `${f.ho_types.length}/${HO_TYPES.length} enums, ${f.ho_tables.length}/${HO_TABLES.length} tables, ${f.ho_unique_indexes.length}/${HO_UNIQUE_INDEXES.length} unique indexes, ${f.ho_constraints.length}/${HO_CONSTRAINTS.length} constraints`,
+    or_objects: `${f.or_types.length}/${OR_TYPES.length} enums, ${f.or_tables.length}/${OR_TABLES.length} tables, ${f.or_columns.length}/${OR_COLUMNS.length} columns, ${f.or_unique_indexes.length}/${OR_UNIQUE_INDEXES.length} unique indexes, ${f.or_constraints.length}/${OR_CONSTRAINTS.length} constraints, permission ${f.or_permission ? "present" : "absent"}`,
   };
 }
 

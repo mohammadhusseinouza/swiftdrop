@@ -8,6 +8,7 @@ import { customerDashboardRouter } from "../modules/customer-dashboard/customer-
 import { customerOrderRouter } from "../modules/customer-orders/customer-order.routes";
 import { customerPayoutRouter } from "../modules/customer-payouts/customer-payout.routes";
 import { customerProfileRouter } from "../modules/customer-profile/customer-profile.routes";
+import { customerOrderRequestRouter } from "../modules/customer-order-requests/customer-order-request.routes";
 import { customerWalletRouter } from "../modules/customer-wallet/customer-wallet.routes";
 import { dashboardRouter } from "../modules/dashboard/dashboard.routes";
 import { driverRouter } from "../modules/drivers/driver.routes";
@@ -27,6 +28,7 @@ import { financialReleaseActivationRouter } from "../modules/financial-release/f
 import { historicalReconciliationRouter } from "../modules/historical-reconciliation/historical-reconciliation.routes";
 import { historicalOwnershipRouter } from "../modules/historical-ownership/historical-ownership.routes";
 import { orderRouter } from "../modules/orders/order.routes";
+import { orderRequestRouter } from "../modules/order-requests/order-request.routes";
 import { payoutRouter } from "../modules/payouts/payout.routes";
 import { referenceDataRouter } from "../modules/reference-data/reference-data.routes";
 import { reportRouter } from "../modules/reports/report.routes";
@@ -76,6 +78,8 @@ apiRouter.use("/driver-expenses/fuel-settings", fuelSettingsRouter);
 // Driver profiles (default vehicle) + daily expense records — same isolation.
 apiRouter.use("/driver-expenses", driverExpensesRouter);
 apiRouter.use("/orders", orderRouter);
+// OR.4 — Customer Order Requests review queue (orders.create; requirements §57).
+apiRouter.use("/order-requests", orderRequestRouter);
 // Phase 11.17.3 — Parcel Collection Management read + assign/reassign/
 // reschedule/receive-at-company. A second router on /api/v1/orders,
 // following the same /orders/:id/<action> convention as orderRouter.
@@ -124,6 +128,10 @@ apiRouter.use("/customer/me", customerPayoutRouter);
 // own-scope namespace; authenticate -> requirePortal("customer") ->
 // authorize("customer.profile.read_own"). GET /api/v1/customer/me/profile.
 apiRouter.use("/customer/me", customerProfileRouter);
+// OR.3 — Customer Order Requests (self-scoped; requirements §57). Same
+// "/customer/me" own-scope namespace; authenticate -> requirePortal
+// ("customer") -> authorize("customer.order_requests.manage_own").
+apiRouter.use("/customer/me", customerOrderRequestRouter);
 // UNAUTHENTICATED public route (requirements.md §36) — deliberately mounted
 // directly on apiRouter, not nested under any authenticated namespace.
 apiRouter.use("/track", publicTrackingRouter);

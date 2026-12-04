@@ -9,6 +9,7 @@ import { cleanupTestUser, createTestUser, loginTestUser, setUserActive, type Tes
 const ADMIN_FULL_PERMISSION_SET = [
   "audit.read",
   "customer.dashboard.read_own",
+  "customer.order_requests.manage_own",
   "customer.orders.read_own",
   "customer.payouts.read_own",
   "customer.profile.read_own",
@@ -48,6 +49,7 @@ const DRIVER_PERMISSION_SET = ["driver.cash.read_own", "driver.orders.read_own",
 
 const CUSTOMER_PERMISSION_SET = [
   "customer.dashboard.read_own",
+  "customer.order_requests.manage_own",
   "customer.orders.read_own",
   "customer.payouts.read_own",
   "customer.profile.read_own",

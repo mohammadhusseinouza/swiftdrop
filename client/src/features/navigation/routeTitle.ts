@@ -6,6 +6,8 @@
 const TITLE_RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/^\/management\/dashboard\/?$/, 'Dashboard'],
   [/^\/management\/orders\/new\/?$/, 'Create Order'],
+  [/^\/management\/orders\/requests\/[^/]+\/?$/, 'Order Request'],
+  [/^\/management\/orders\/requests\/?$/, 'Order Requests'],
   [/^\/management\/orders\/[^/]+\/?$/, 'Order Details'],
   [/^\/management\/orders\/?$/, 'Orders'],
   [/^\/management\/customers\/[^/]+\/?$/, 'Customer Details'],

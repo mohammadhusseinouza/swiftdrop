@@ -2,6 +2,8 @@ import { getOrderFinancialRelease } from "../financial-release/financial-release
 import type { OrderFinancialReleaseView } from "../financial-release/financial-release.types";
 import { RequestHandler } from "express";
 import { AppError } from "../../shared/errors/app-error";
+import type { AuthenticatedActor } from "../../middleware/authenticate";
+import { getOrderSourceRequest } from "../order-requests/order-request.service";
 import {
   assignOrder,
   bulkAssignOrders,
@@ -34,6 +36,25 @@ import type { BulkAssignResult, OrderDetail, OrderHistoryResponse, OrderSummary 
 import type { OrderTimelineEvent } from "./order-timeline.types";
 import type { ApiListResponse, ApiSuccessResponse } from "../../shared/types/api-response";
 
+// Phase 11.17.4 — assigning EITHER a parcel-collection driver OR a final
+// delivery driver during creation additionally requires orders.assign, so
+// that orders.create alone can never be used to bypass assignment RBAC.
+// Shared with Customer Order Request conversion (OR.4), which creates the
+// order through the same createOrder path.
+export function assertCanAssignDriversOnCreate(
+  actor: AuthenticatedActor,
+  body: Pick<OrderCreateFoundationInput, "parcelCollectionDriverId" | "deliveryDriverId">
+): void {
+  const assignsADriver = (body.parcelCollectionDriverId ?? null) !== null || (body.deliveryDriverId ?? null) !== null;
+  if (assignsADriver && !actor.permissions.includes("orders.assign")) {
+    throw new AppError({
+      statusCode: 403,
+      code: "FORBIDDEN",
+      message: "Assigning a driver during order creation requires the orders.assign permission",
+    });
+  }
+}
+
 export const createOrderController: RequestHandler<
   Record<string, never>,
   ApiSuccessResponse<OrderDetail>,
@@ -44,18 +65,7 @@ export const createOrderController: RequestHandler<
       throw new AppError({ statusCode: 401, code: "UNAUTHORIZED", message: "Authentication required" });
     }
 
-    // Phase 11.17.4 — assigning EITHER a parcel-collection driver OR a final
-    // delivery driver during creation additionally requires orders.assign, so
-    // that orders.create alone can never be used to bypass assignment RBAC.
-    const assignsADriver =
-      (req.body.parcelCollectionDriverId ?? null) !== null || (req.body.deliveryDriverId ?? null) !== null;
-    if (assignsADriver && !req.actor.permissions.includes("orders.assign")) {
-      throw new AppError({
-        statusCode: 403,
-        code: "FORBIDDEN",
-        message: "Assigning a driver during order creation requires the orders.assign permission",
-      });
-    }
+    assertCanAssignDriversOnCreate(req.actor, req.body);
 
     const order = await createOrder(req.body, req.actor.userId);
     res.status(201).json({ success: true, data: order });
@@ -70,7 +80,12 @@ export const getOrderController: RequestHandler<
 > = async (req, res, next) => {
   try {
     const order = await getOrderById(req.params.id);
-    res.json({ success: true, data: order });
+    // OR.4 — "Created from request REQ-…" (requirements §57.6): filled only for
+    // users who can see the request queue (orders.create); null otherwise.
+    const sourceRequest = req.actor?.permissions.includes("orders.create")
+      ? await getOrderSourceRequest(order.id)
+      : null;
+    res.json({ success: true, data: { ...order, sourceRequest } });
   } catch (error) {
     next(error);
   }

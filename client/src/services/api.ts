@@ -174,6 +174,10 @@ export const API_TAG_TYPES = [
   // Driver cash historical reconciliation (FR.12A.6, ADMIN / FINANCE by role).
   'HistoricalReconciliation',
   'DriverExpenseReport',
+  // Customer Order Requests — Management review queue (OR.5).
+  'OrderRequest',
+  // Customer Order Requests — the customer's own requests (OR.6).
+  'CustomerOrderRequest',
 ] as const;
 
 export type ApiTagType = (typeof API_TAG_TYPES)[number];

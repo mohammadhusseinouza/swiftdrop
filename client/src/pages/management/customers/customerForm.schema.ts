@@ -59,6 +59,9 @@ const baseShape = {
     .max(ADDRESS_MAX, `At most ${ADDRESS_MAX} characters`),
   defaultAreaId: optionalUuid,
   notes: z.string().trim(),
+  // Customer Order Requests switch (requirements §57.1). Edited on Edit only —
+  // the backend accepts it on PATCH, not on create.
+  orderRequestsEnabled: z.boolean(),
   portalPassword: z
     .string()
     .refine(
@@ -97,6 +100,7 @@ export const CUSTOMER_FORM_DEFAULTS: CustomerFormValues = {
   defaultAddress: '',
   defaultAreaId: '',
   notes: '',
+  orderRequestsEnabled: false,
   portalPassword: '',
 };
 
@@ -111,6 +115,7 @@ export function customerToFormValues(
     defaultAddress: customer.defaultAddress ?? '',
     defaultAreaId: customer.area?.id ?? '',
     notes: customer.notes ?? '',
+    orderRequestsEnabled: customer.orderRequestsEnabled,
     // Never prefilled — blank keeps the current password.
     portalPassword: '',
   };
@@ -157,6 +162,8 @@ export function toUpdateCustomerRequest(
     defaultAddress: trimmedOrNull(values.defaultAddress),
     defaultAreaId: trimmedOrNull(values.defaultAreaId),
     notes: trimmedOrNull(values.notes),
+    // Always sent; the backend audits it only when it actually changes.
+    orderRequestsEnabled: values.orderRequestsEnabled,
     // Blank -> omitted -> the current password (if any) is left unchanged.
     ...(values.portalPassword === ''
       ? {}
@@ -172,5 +179,6 @@ export const CUSTOMER_FORM_FIELDS = new Set<string>([
   'defaultAddress',
   'defaultAreaId',
   'notes',
+  'orderRequestsEnabled',
   'portalPassword',
 ]);

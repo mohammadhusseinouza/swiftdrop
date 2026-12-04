@@ -115,11 +115,11 @@ describe("Phase 5.4 — Core Management Data Integration", () => {
       });
       const byCode = Object.fromEntries(counts.map((r) => [r.code, r._count.role_permissions]));
 
-      assert.equal(byCode.ADMIN, 35);
+      assert.equal(byCode.ADMIN, 36);
       assert.equal(byCode.DISPATCHER, 13);
       assert.equal(byCode.FINANCE, 14);
       assert.equal(byCode.DRIVER, 3);
-      assert.equal(byCode.CUSTOMER, 6);
+      assert.equal(byCode.CUSTOMER, 7);
 
       // Scoped to the exact 5 canonical role codes (not a raw
       // prisma.roles.count()) — tests/auth/authorize.test.ts's dynamic-
@@ -139,7 +139,7 @@ describe("Phase 5.4 — Core Management Data Integration", () => {
       const canonicalPermissionCount = await prisma.permissions.count({
         where: { code: { not: { startsWith: "_test." } } },
       });
-      assert.equal(canonicalPermissionCount, 35);
+      assert.equal(canonicalPermissionCount, 36);
     });
 
     // One request per (resource, role) cell of the matrix described in the

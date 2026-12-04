@@ -65,7 +65,8 @@ const IDENTIFIER_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 // exactly equal probability (no modulo bias).
 const IDENTIFIER_BYTE_REJECTION_THRESHOLD = 256 - (256 % IDENTIFIER_ALPHABET.length);
 
-function randomAlphanumeric(length: number): string {
+// Exported for Customer Order Requests (REQ-<date>-<random> numbers, same alphabet).
+export function randomAlphanumeric(length: number): string {
   let result = "";
   while (result.length < length) {
     const bytes = randomBytes(length - result.length);
@@ -668,7 +669,8 @@ async function loadActiveCustomer(customerId: string): Promise<customers> {
   return customer;
 }
 
-async function loadActiveArea(areaId: string): Promise<areas> {
+// Exported for Customer Order Requests (same active-area rule as Create Order).
+export async function loadActiveArea(areaId: string): Promise<areas> {
   const area = await prisma.areas.findUnique({ where: { id: areaId } });
   if (!area) {
     throw new AppError({ statusCode: 400, code: "VALIDATION_ERROR", message: "The specified area does not exist" });
@@ -853,7 +855,22 @@ async function resolveParcelIntake(
   };
 }
 
-export async function createOrder(input: OrderCreateFoundationInput, actorUserId: string): Promise<OrderDetail> {
+// OR.4 — optional hook for Customer Order Request conversion (requirements §57.4).
+// onCreatedTx runs INSIDE the order-creation transaction, after the order,
+// its RECEIVED history, receiver memory and any driver assignment exist; if it
+// throws, the whole order rolls back. It may run more than once: the
+// transaction is retried on an order_number / tracking_code collision, and each
+// failed attempt is rolled back. Without options, createOrder behaves exactly
+// as before (POST /orders never passes it).
+export interface CreateOrderOptions {
+  onCreatedTx?: (tx: Prisma.TransactionClient, order: { id: string; orderNumber: string }) => Promise<void>;
+}
+
+export async function createOrder(
+  input: OrderCreateFoundationInput,
+  actorUserId: string,
+  options: CreateOrderOptions = {}
+): Promise<OrderDetail> {
   // 1. Customer — must exist and be active (CLAUDE.md-locked V1 rule: no
   // new Orders for inactive Customers; historical Orders are unaffected).
   const customer = await loadActiveCustomer(input.customerId);
@@ -1002,6 +1019,10 @@ export async function createOrder(input: OrderCreateFoundationInput, actorUserId
             fromStatus: "RECEIVED",
             now,
           });
+        }
+
+        if (options.onCreatedTx) {
+          await options.onCreatedTx(tx, { id: order.id, orderNumber: order.order_number });
         }
 
         // Fast path when nothing was assigned (the overwhelmingly common

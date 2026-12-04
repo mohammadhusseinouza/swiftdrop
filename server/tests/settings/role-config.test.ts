@@ -151,9 +151,9 @@ describe("Settings Role Config backend (Phase 11.16)", () => {
       );
     });
 
-    test("full 35-permission catalog, sorted by code", async () => {
+    test("full 36-permission catalog, sorted by code", async () => {
       const data = await getRoles();
-      assert.equal(data.permissionCatalog.length, 35);
+      assert.equal(data.permissionCatalog.length, 36);
       const codes = data.permissionCatalog.map((p) => p.code);
       assert.deepEqual([...codes].sort(), codes);
     });

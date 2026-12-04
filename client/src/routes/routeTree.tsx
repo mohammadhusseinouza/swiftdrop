@@ -22,6 +22,8 @@ import PublicTrackingPage from '../pages/public/PublicTrackingPage';
 import { PERMISSIONS as P } from '../features/auth/permissions';
 import OrdersListPage from '../pages/management/orders/OrdersListPage';
 import CreateOrderPage from '../pages/management/orders/create/CreateOrderPage';
+import OrderRequestsListPage from '../pages/management/order-requests/OrderRequestsListPage';
+import OrderRequestReviewPage from '../pages/management/order-requests/OrderRequestReviewPage';
 import OrderDetailPage from '../pages/management/orders/detail/OrderDetailPage';
 import CustomersListPage from '../pages/management/customers/CustomersListPage';
 import CustomerDetailPage from '../pages/management/customers/CustomerDetailPage';
@@ -57,6 +59,8 @@ import {
   CustomerTransactionsPage,
   CustomerPayoutsPage,
   CustomerProfilePage,
+  CustomerNewRequestPage,
+  CustomerRequestDetailPage,
 } from '../pages/customer/customerPages';
 
 /**
@@ -105,6 +109,9 @@ const managementChildren: RouteObject[] = [
   // Static `orders/new` before dynamic `orders/:id` (React Router also ranks
   // the static segment higher regardless of declaration order).
   { path: 'orders/new', ...permitted(P.ORDERS_CREATE, <CreateOrderPage />) },
+  // Customer Order Requests (OR.5) — static `orders/requests` before `orders/:id`.
+  { path: 'orders/requests', ...permitted(P.ORDERS_CREATE, <OrderRequestsListPage />) },
+  { path: 'orders/requests/:id', ...permitted(P.ORDERS_CREATE, <OrderRequestReviewPage />) },
   { path: 'orders/:id', ...permitted(P.ORDERS_READ, <OrderDetailPage />) },
   { path: 'customers', ...permitted(P.CUSTOMERS_READ, <CustomersListPage />) },
   { path: 'customers/:id', ...permitted(P.CUSTOMERS_READ, <CustomerDetailPage />) },
@@ -168,6 +175,9 @@ const customerChildren: RouteObject[] = [
   { path: 'dashboard', element: <CustomerDashboardPage /> },
   { path: 'orders', element: <CustomerOrdersPage /> },
   { path: 'orders/:id', element: <CustomerOrderDetailPage /> },
+  // Customer Order Requests (OR.6). Static `requests/new` before `requests/:id`.
+  { path: 'requests/new', element: <CustomerNewRequestPage /> },
+  { path: 'requests/:id', element: <CustomerRequestDetailPage /> },
   // Wallet (handoff §3.4, D1-B): one Wallet page with Transactions / Payouts
   // tabs. A pathless layout route — the three URLs are unchanged.
   {

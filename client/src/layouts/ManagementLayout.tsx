@@ -13,6 +13,12 @@ import {
   toggleSidebarCollapsed,
 } from '../features/ui/uiSlice';
 import { useLogout } from '../features/auth/useSession';
+import { PERMISSIONS } from '../features/auth/permissions';
+import {
+  ORDER_REQUEST_BADGE_POLL_MS,
+  useGetOrderRequestPendingCountQuery,
+} from '../services/orderRequestsApi';
+import { Badge } from '../components/ui/Badge';
 import {
   buildManagementNavigation,
   getActiveManagementNavId,
@@ -64,6 +70,15 @@ export default function ManagementLayout() {
   const permissions = user?.permissions ?? [];
   const roleCode = user?.role.code ?? null;
 
+  // Customer Order Requests (OR.5): pending-count badge on the queue item, only
+  // for users who can see the queue (orders.create), refreshed periodically.
+  const canReviewRequests = permissions.includes(PERMISSIONS.ORDERS_CREATE);
+  const pendingRequests = useGetOrderRequestPendingCountQuery(undefined, {
+    skip: !canReviewRequests,
+    pollingInterval: ORDER_REQUEST_BADGE_POLL_MS,
+  });
+  const pendingCount = pendingRequests.data?.pending ?? 0;
+
   const sections: SidebarSection[] = useMemo(
     () =>
       buildManagementNavigation(permissions, roleCode).map((group) => ({
@@ -76,9 +91,16 @@ export default function ManagementLayout() {
           icon: item.icon,
           indent: item.indent,
           active: item.id === activeId,
+          badge:
+            item.id === 'order-requests' && pendingCount > 0 ? (
+              <Badge tone="warning" className="ml-auto">
+                <span className="sr-only">Pending requests: </span>
+                {pendingCount > 99 ? '99+' : pendingCount}
+              </Badge>
+            ) : undefined,
         })),
       })),
-    [permissions, roleCode, activeId],
+    [permissions, roleCode, activeId, pendingCount],
   );
 
   useEffect(() => {

@@ -3664,7 +3664,9 @@ Do not block V1 on:
 - barcode/QR
 - shipping labels
 - invoices
-- customer self-service order creation
+- customer self-service order creation (superseded for the request flow by §64 / `requirements.md`
+  §57: customers submit order requests that an employee converts; direct customer order creation
+  stays deferred)
 - payout request workflow
 - advanced analytics
 - Excel/PDF export
@@ -3953,3 +3955,79 @@ ON_SETTLEMENT delivery or once all releases are terminal. Never roll back the sc
 See contract §14: production allocation limit (measured), G7 version handshake (FR.11),
 paid-out mis-attribution recovery (no customer receivable in V1), shortfall write-off
 (no workflow in V1).
+
+---
+
+# 64. Customer Order Requests Track (OR)
+
+Business rules: `docs/requirements.md` §57. Implementation rules: `CLAUDE.md` §78. Pages:
+`docs/page_structure.md` §51. Working plan and decisions: `docs/customer_self_enterorder.md`.
+
+## Objective
+
+Let a customer whose access is switched on submit an order request from the Customer Portal. An
+employee reviews it in Management and either rejects it with a reason or converts it into a normal
+order through the existing `createOrder` path, atomically. A request is never an order: `orders`,
+order numbers, statuses, finance, dashboards, reports and the Driver Portal are unaffected until
+conversion.
+
+## Execution model
+
+Same as every other phase: one sub-phase per session → checks → closing report → STOP → human
+review. **Deep review gate: OR.4 (conversion atomicity / double conversion).**
+
+## Database contract (OR.2)
+
+Additive migration only (`server/prisma/migrations/20261204000000_customer_order_requests`): one
+hand-written `-- IDEMPOTENT` file, object names taken from `prisma migrate diff`. Never
+`prisma migrate dev` (the local dev DB is not baselined for Prisma Migrate). Production receives it
+only through `scripts/build.mjs` (`prisma migrate deploy`); a non-baselined DB receives it via
+`prisma db execute --file` after a verified backup. No reset, no backfill, no change to any existing
+column.
+
+- `customers.order_requests_enabled BOOLEAN NOT NULL DEFAULT false`.
+- Enum `OrderRequestStatus`: `PENDING | CONVERTED | REJECTED | CANCELLED`.
+- Table `customer_order_requests` (column types mirror the matching `orders` columns):
+  - `id UUID PK`, `request_number VARCHAR UNIQUE` (`REQ-<YYYYMMDD>-<random>`, generated in the
+    service with a bounded retry on collision, like `order_number`), `customer_id UUID FK customers`,
+    `submitted_by_user_id UUID FK users`, `status OrderRequestStatus NOT NULL DEFAULT 'PENDING'`.
+  - Receiver snapshot: `receiver_name VARCHAR(200)`, `receiver_phone VARCHAR(30)`,
+    `receiver_alt_phone VARCHAR(30) NULL`, `receiver_area_id UUID FK areas`,
+    `receiver_area VARCHAR(150)` (area name snapshot), `receiver_address VARCHAR(500)`,
+    `receiver_building_floor VARCHAR(200) NULL`, `receiver_map_link VARCHAR(1000) NULL`,
+    `receiver_instructions TEXT NULL`.
+  - Package and money: `description TEXT`, `package_count INT NOT NULL DEFAULT 1`,
+    `package_notes TEXT NULL`, `order_amount NUMERIC(14,2)`.
+  - `parcel_intake_preference ParcelIntakeMethod NOT NULL`, `customer_notes TEXT NULL`.
+  - Review: `rejection_reason TEXT NULL`, `reviewed_by_id UUID NULL FK users`,
+    `reviewed_at TIMESTAMPTZ NULL`, `cancelled_at TIMESTAMPTZ NULL`.
+  - `converted_order_id UUID NULL UNIQUE FK orders`.
+  - `created_at`, `updated_at`.
+- CHECKs: `(status = 'CONVERTED') = (converted_order_id IS NOT NULL)`; `status = 'REJECTED'` ⇒
+  `btrim(rejection_reason) <> ''`; `order_amount >= 0`; `package_count >= 1`.
+- Indexes: `(status, created_at)`, `(customer_id, created_at)`.
+- Permission `customer.order_requests.manage_own`, granted to the CUSTOMER role and to ADMIN (ADMIN holds every permission, like every existing `customer.*_own` code; the Settings role matrix never lets DISPATCHER / FINANCE receive a `customer.*` code) (insert … on conflict do
+  nothing). Catalog 35 → 36; the tests asserting 35 are updated in the same
+  sub-phase.
+- `schema.prisma` synced; `scripts/db-inspect.mjs` checks for the migration; zero drift.
+
+## Sub-phases
+
+| Sub-phase | Scope | Must NOT include | Definition of done |
+|---|---|---|---|
+| **OR.1** Documentation | `requirements.md` §57 (+ §2.5, §32, §51 notes); this §64 (+ §59 note); `page_structure.md` §51 (+ §2, §6, §8.1, §32, §34, §41, §49 notes); `CLAUDE.md` §78 (+ §36, §38, §54, §69 notes) | Any code, schema, migration, DB operation | Docs approved |
+| **OR.2** Database / Prisma — **DONE (pending approval)** | The migration and Prisma sync above; `db-inspect` checks | Service logic | Migration applies and re-runs cleanly; zero drift; existing suite passes |
+| **OR.3** Backend — customer side — **DONE (pending approval)** | Access switch on `PATCH /customers/:id` (`orderRequestsEnabled`, audited, `customers.update`); module `server/src/modules/customer-order-requests/` mounted at `/api/v1/customer/me`: `GET /order-request-options`, `GET /order-requests`, `GET /order-requests/:id`, `POST /order-requests`, `POST /order-requests/:id/cancel`; customer from `getCustomerProfileForUser`; soft pending cap 50; customer-safe DTO | Management endpoints, conversion, UI | Isolation (other customer → 404), disabled / inactive → 403, cancel non-pending → 409, audit rows |
+| **OR.4** Backend — management side — **DONE (pending approval)** | `/api/v1/order-requests` (`orders.create`): list, `GET /pending-count`, `GET /:id`, `POST /:id/reject`, `POST /:id/convert`; optional `onCreatedTx(tx, order)` hook on `createOrder` (conditional `PENDING → CONVERTED`, P2002 on `converted_order_id` → 409); additive `sourceRequest` on management order detail (`orders.create` only) | UI | Sequential + concurrent double convert → exactly one order; convert rejected → 409; `POST /orders` unchanged; money recalculated; receiver memory; audit — **deep review** |
+| **OR.5** Management UI — **DONE (pending approval)** | First: extract `CreateOrderForm` from `CreateOrderPage` and prove Create Order unchanged. Then: access checkbox + overview display, nav item + pending badge, list page, review/convert page, reject dialog, `orderRequestsApi.ts` | Customer Portal UI | Client typecheck/build/tests; form prefill tests |
+| **OR.6** Customer Portal UI — **DONE (pending approval)** | Requests section in My Orders, `/customer/requests/new`, `/customer/requests/:id`, `customerOrderRequestsApi.ts` | — | Client tests; toggle visibility; customer sees only safe fields |
+| **OR.7** Regression — **DONE (pending approval)** | Full backend + client suites; visual check 390 / 768 / 1280; customers with the switch off unchanged | New features | All suites pass |
+
+## Risks carried forward
+
+- `createOrder` retries its whole transaction on an `order_number` / `tracking_code` collision, so
+  the conversion hook may run more than once; each failed attempt rolls back.
+- `CreateOrderPage.tsx` is large and its reset effects (prepaid amounts, payment methods, driver)
+  require seeded values to be consistent; the extraction is its own first step of OR.5.
+- No rate limiter exists; the soft pending cap and the per-customer switch are the only
+  protection until Phase 16.

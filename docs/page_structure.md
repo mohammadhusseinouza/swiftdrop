@@ -61,7 +61,8 @@ Overview
 Operations
 ├── Orders
 │   ├── All Orders
-│   └── Create Order
+│   ├── Create Order
+│   └── Order Requests   (badge: pending count; orders.create — §51)
 ├── Customers
 ├── Drivers
 
@@ -536,6 +537,9 @@ Created Aug 17, 10:42
 [Edit] [Assign/Reassign] [More ▼]
 ```
 
+An order converted from a customer order request shows "Created from request REQ-…" (link to the
+request) under the tracking line, for `orders.create` users only (§51).
+
 ## Recommended Layout
 
 Use a two-column layout on desktop.
@@ -836,6 +840,9 @@ Display:
 - Recent orders
 - Wallet summary
 - Recent payouts
+- "Can submit order requests": on/off, read-only here (edited in the Edit Customer dialog's
+  Portal access section, `customers.update`). When the customer has no portal login, a hint says
+  the setting has no effect until one exists (§51).
 
 ## 8.2 Customer Orders
 
@@ -1927,6 +1934,11 @@ Optional secondary information:
 
 Customers can see only their own orders.
 
+When the customer's order-request access is switched on, the page header has a **New request**
+action and the page has a **Requests** section listing the customer's requests with their status
+(§51). With the access off, a customer who has requests still sees them; the New request action
+is hidden.
+
 Recommended columns/cards:
 
 ```text
@@ -2175,6 +2187,8 @@ Must not expose:
 ├── /dashboard
 ├── /orders
 │   ├── /new
+│   ├── /requests
+│   │   └── /:id
 │   └── /:id
 ├── /customers
 │   └── /:id
@@ -2202,6 +2216,9 @@ Must not expose:
 /customer
 ├── /dashboard
 ├── /orders
+│   └── /:id
+├── /requests
+│   ├── /new
 │   └── /:id
 ├── /wallet
 ├── /transactions
@@ -2546,6 +2563,7 @@ Core pages:
 2. Orders
 3. Create Order
 4. Order Details
+4a. Order Requests (queue + review)
 5. Customers
 6. Customer Details
 7. Drivers
@@ -2576,8 +2594,9 @@ Core pages:
 Core pages:
 
 1. Dashboard
-2. My Orders
+2. My Orders (with Requests)
 3. Order Details
+3a. New Request / Request Detail
 4. Wallet
 5. Transactions
 6. Payouts
@@ -2607,3 +2626,92 @@ After approving this page structure, the recommended next stage is to define:
 10. Development roadmap
 
 The Orders module should be designed first because it is the central operational workflow of the Delivery Management System.
+
+---
+
+# 51. Customer Order Requests
+
+Business rules: `requirements.md` §57. A request is not an order; it never appears in the Orders
+list, dashboards or reports until it is converted.
+
+## 51.1 Management — Order Requests list
+
+### Route
+
+```text
+/management/orders/requests
+```
+
+Permission: `orders.create`. Reached from the Operations → Orders → Order Requests navigation item,
+which shows the pending count as a badge.
+
+- Status tabs/filter: Pending (default), Converted, Rejected, Cancelled, All.
+- Search: request number, receiver name, receiver phone, customer.
+- Columns: Request number, Customer, Receiver, Area, Order amount (as entered by the customer),
+  Pickup preference, Submitted, Status.
+- Server-side pagination and filtering (same patterns as the Orders list). Loading, empty and
+  error states.
+
+## 51.2 Management — Review Request
+
+### Route
+
+```text
+/management/orders/requests/:id
+```
+
+Permission: `orders.create`.
+
+- **Pending request:** two parts side by side on desktop (stacked on mobile):
+  - The customer's original request, read-only.
+  - The Create Order form (same form and rules as Create Order, §5), prefilled from the request,
+    with the customer locked. The employee completes order type, delivery fee, payment, parcel
+    intake and drivers, and may change any prefilled value. Assigning a driver needs
+    `orders.assign`, as in Create Order.
+  - Actions: **Convert to order** (creates the order; on success opens the new Order Detail) and
+    **Reject** (dialog with a required reason). A 409 means someone else already handled it: the
+    page reloads and shows the final state.
+- **Final request:** read-only request, status, reviewer and time; the rejection reason, or a link
+  to the converted order.
+
+## 51.3 Customer — Requests in My Orders
+
+See §34. Each request row shows request number, receiver, area, amount entered, submitted date
+and a status badge (Pending review · Converted · Rejected · Cancelled). Plain wording.
+
+## 51.4 Customer — New Request
+
+### Route
+
+```text
+/customer/requests/new
+```
+
+Shown only when the customer's access is on (otherwise the page explains it is not available).
+Sections:
+
+- Receiver: name, phone, alternative phone, area (active areas list), address, building/floor,
+  map link, delivery instructions.
+- Package: description, package count, package notes.
+- Order amount.
+- Pickup: "I will bring it to the company" / "Collect it from me".
+- Notes for the company.
+
+No delivery fee, payment type, payment method, prepaid or amount-to-collect fields. Submitting
+shows the new request's detail page.
+
+## 51.5 Customer — Request Detail
+
+### Route
+
+```text
+/customer/requests/:id
+```
+
+- Request number, status, submitted date, and everything the customer entered.
+- Pending: **Cancel request** (confirmation). No edit action — to change a request, cancel it and
+  submit a new one.
+- Rejected: the rejection reason.
+- Converted: order number and tracking code with a link to `/customer/orders/:id`, plus a note that
+  the order's final details may differ from the request.
+- Never shown: the reviewing employee, internal notes, or any internal financial field.

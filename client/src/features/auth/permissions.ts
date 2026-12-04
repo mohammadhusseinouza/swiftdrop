@@ -73,6 +73,8 @@ export const PERMISSIONS = {
   CUSTOMER_PAYOUTS_READ_OWN: 'customer.payouts.read_own',
   CUSTOMER_PROFILE_READ_OWN: 'customer.profile.read_own',
   CUSTOMER_PROFILE_UPDATE_OWN: 'customer.profile.update_own',
+  /** Customer Order Requests (requirements §57): submit / view / cancel own requests. */
+  CUSTOMER_ORDER_REQUESTS_MANAGE_OWN: 'customer.order_requests.manage_own',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

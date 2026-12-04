@@ -148,6 +148,8 @@ A customer can:
 - View pending delivery amounts
 - View wallet transaction history
 - View payout history
+- Submit, view and cancel their own order requests, when an employee has switched this on for
+  them (§57). A request is not an order until an employee converts it.
 
 A customer cannot modify financial transactions.
 
@@ -1449,6 +1451,9 @@ Main sections:
 - Payout History
 - Profile
 
+My Orders also contains the customer's order requests (§57) when the customer's access is
+switched on.
+
 ---
 
 # 33. Customer Dashboard
@@ -2060,7 +2065,8 @@ These should not block the first version:
 - Barcode/QR scanning
 - Label printing
 - Automatic invoice generation
-- Customer order creation
+- Customer order creation (superseded by §57: customers may submit order *requests* that an
+  employee converts into orders; direct customer order creation remains out of scope)
 - Customer payout requests
 - Advanced analytics
 - Excel/PDF exports
@@ -2466,3 +2472,128 @@ Applies to the receiver **primary** and **alternative** phone on Create Order an
 - Historical orders keep phones saved before this rule. An unchanged historical phone never
   blocks editing other fields and is not resent; a phone the employee changes must follow the
   rule.
+
+---
+
+# 57. Customer Order Requests
+
+Approved change (supersedes the "Customer order creation" deferral in §51 for this request flow
+only). A customer whose access is switched on may submit an **order request** from the Customer
+Portal. A request is **not an order**: it has no order number, tracking code, order status,
+driver, financial effect or report presence. An employee reviews it and either **converts** it
+into a normal order — through the normal Create Order rules (§45) — or **rejects** it with a
+reason. Implementation record: `docs/implementation_plan.md` §64; working plan:
+`docs/customer_self_enterorder.md`.
+
+## 57.1 Access switch
+
+- Each customer has a setting **"Can submit order requests"**, off by default and off for every
+  existing customer.
+- Only an employee with `customers.update` can switch it on or off. Every change is audited
+  (`CUSTOMER_ORDER_REQUESTS_ENABLED` / `CUSTOMER_ORDER_REQUESTS_DISABLED`).
+- The switch can be on for a customer without a portal login; it has no effect until the customer
+  has an active portal login.
+- Submitting requires: an authenticated customer portal user, an **active** customer, and the
+  switch on. Otherwise the request is refused (403 `FORBIDDEN`, `details.reason =
+  ORDER_REQUESTS_DISABLED`).
+- Switching it off blocks **new** submissions only. Requests already pending stay visible to the
+  customer, can still be cancelled by the customer, and can still be converted or rejected by
+  employees.
+
+## 57.2 What the customer enters
+
+- Receiver: name, primary phone, optional alternative phone, area (chosen from active areas),
+  full address, optional building/floor, map link and delivery instructions. Receiver phones
+  follow §56.4.
+- Package: description, package count (≥ 1), optional package notes.
+- Order amount (≥ 0, two decimals; CLAUDE.md §15 money rules apply).
+- Pickup preference: "I will bring it to the company" (`ALREADY_AT_COMPANY`) or "Collect it from
+  me" (`DRIVER_COLLECTION`). This is a **preference only**; the employee decides the order's
+  Parcel Intake Method at conversion.
+- Optional notes for the company.
+
+The customer never enters or sees: order type, delivery fee, payment type, payment methods,
+prepaid amounts, amount to collect, drivers, or any internal field. The customer is always the
+authenticated customer; a customer ID supplied by the client is never trusted.
+
+## 57.3 Request lifecycle
+
+```text
+PENDING ──convert──▶ CONVERTED   (exactly one order created)
+   │
+   ├──reject (reason)──▶ REJECTED
+   └──customer cancel──▶ CANCELLED
+```
+
+- `CONVERTED`, `REJECTED` and `CANCELLED` are final. A final request never changes again.
+- A pending request **cannot be edited** by the customer. To change it, the customer cancels it
+  and submits a new one.
+- Only the customer who owns a request can cancel it, and only while it is `PENDING`.
+- Each request has a number `REQ-<YYYYMMDD>-<random>` (same style as order numbers; not a
+  sequence, so customers cannot infer request volume).
+- **Pending limit:** a customer may have at most 50 `PENDING` requests (anti-spam). The limit is
+  soft: it is checked before saving, so simultaneous submissions may rarely exceed it slightly.
+  Over the limit the submission is refused (409 `CONFLICT`, `details.reason =
+  ORDER_REQUEST_LIMIT_REACHED`).
+  There is no per-minute rate limit in this version (Phase 16 hardening).
+
+## 57.4 Review and conversion
+
+- Employees with `orders.create` see the request queue, open a request, and either reject it or
+  convert it.
+- **Reject** requires a non-blank reason, which the customer sees.
+- **Convert**: the employee completes the order using the Create Order rules (§45): order type,
+  delivery fee, payment type, payment methods, prepaid amounts, Parcel Intake Method, drivers. The
+  form is prefilled from the request.
+  - The order's customer is always the request's customer; it cannot be changed.
+  - **The employee's values are final.** The employee may change anything the customer entered
+    (amount, receiver, package, pickup preference). The request keeps the customer's original
+    values unchanged.
+  - All order rules apply unchanged: server recalculation of every amount, payment consistency,
+    parcel-intake rules, driver eligibility, receiver memory (§56). Assigning any driver still
+    additionally requires `orders.assign`.
+  - Conversion is **one transaction**: the order is created and the request becomes `CONVERTED`
+    together, or neither happens. A request can produce **at most one order**; a second or
+    concurrent conversion, or converting a request that is no longer pending, is refused
+    (409 `CONFLICT`, `details.reason = ORDER_REQUEST_NOT_PENDING`) and creates nothing.
+  - The order's creator is the converting employee. The order's creation time is the conversion
+    time.
+- Conversion creates no financial posting by itself; the order behaves exactly like any order
+  created through Create Order.
+
+## 57.5 What the customer sees
+
+- Their own requests only (another customer's request → not found).
+- For each request: number, submission date, status, the values they originally entered, the
+  rejection reason (when rejected), and — once converted — the order number and tracking code
+  with a link to the order in My Orders.
+- Once converted, the order is shown with its **final** values (which may differ from the
+  request). Both remain visible so the customer can compare.
+- Never: the reviewing employee's identity, internal notes, or any financial field beyond the
+  order amount they entered (the converted order shows only what §34 already allows).
+
+## 57.6 What Management sees
+
+- A request queue (search by request number, receiver name/phone, customer; filter by status;
+  paginated) and a pending count shown as a badge in navigation.
+- A converted order's Order Detail shows "Created from request REQ-…" to users with
+  `orders.create`; users without it see nothing about the request.
+
+## 57.7 Audit
+
+Audited: switch on/off, request submitted, request cancelled by the customer, request rejected
+(with reason), request converted (with the resulting order, the customer's original amount and the
+order amount). Order creation itself writes no audit row (unchanged): the converted order is
+recorded like every order, by its `RECEIVED` status-history row with the converting employee.
+
+## 57.8 Permissions
+
+| Action | Actor | Permission |
+|---|---|---|
+| Switch a customer's access on/off | Employee | `customers.update` |
+| Submit / list / view / cancel own requests | Customer portal user | `customer.order_requests.manage_own` (new; CUSTOMER role, plus ADMIN which holds every permission) |
+| View queue / pending count / request detail | Employee | `orders.create` |
+| Reject a request | Employee | `orders.create` |
+| Convert a request | Employee | `orders.create` (+ `orders.assign` when a driver is set) |
+
+The new customer permission brings the permission catalog from 35 to 36.

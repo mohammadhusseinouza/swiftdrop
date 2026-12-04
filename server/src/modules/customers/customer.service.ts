@@ -31,6 +31,7 @@ function toCustomerSummary(customer: CustomerWithArea, activeOrders: number): Cu
     area: customer.areas ? { id: customer.areas.id, name: customer.areas.name } : null,
     hasPortalAccount: customer.portal_user_id !== null,
     isActive: customer.is_active,
+    orderRequestsEnabled: customer.order_requests_enabled,
     activeOrders,
     createdAt: customer.created_at.toISOString(),
     updatedAt: customer.updated_at.toISOString(),
@@ -336,6 +337,13 @@ export async function updateCustomer(
 
   const isActiveChange =
     input.isActive !== undefined && input.isActive !== existing.is_active;
+  // Customer Order Requests switch (requirements §57.1 / §57.7). A change is
+  // audited with its OWN action (CUSTOMER_ORDER_REQUESTS_ENABLED / _DISABLED),
+  // never folded into CUSTOMER_UPDATED. A PATCH that carries only this field
+  // and changes it writes only that dedicated row.
+  const orderRequestsChange =
+    input.orderRequestsEnabled !== undefined && input.orderRequestsEnabled !== existing.order_requests_enabled;
+  const onlyOrderRequestsField = Object.keys(input).every((key) => key === "orderRequestsEnabled");
   // A pure isActive toggle is a deactivate/reactivate; any other field change
   // (with or without isActive) is a general update.
   const otherFieldTouched = AUDITED_UPDATE_FIELDS.some(
@@ -473,23 +481,38 @@ export async function updateCustomer(
           ...(input.defaultAreaId !== undefined ? { default_area_id: input.defaultAreaId } : {}),
           ...(input.notes !== undefined ? { notes: input.notes } : {}),
           ...(input.isActive !== undefined ? { is_active: input.isActive } : {}),
+          ...(input.orderRequestsEnabled !== undefined ? { order_requests_enabled: input.orderRequestsEnabled } : {}),
           updated_at: new Date(),
         },
         include: { areas: true },
       });
 
-      await createAuditLog(tx, {
-        actorUserId,
-        action: auditAction,
-        entityType: "CUSTOMER",
-        entityId: customer.id,
-        previousValues: Object.keys(previousValues).length
-          ? (previousValues as unknown as Prisma.InputJsonValue)
-          : undefined,
-        newValues: Object.keys(newValues).length
-          ? (newValues as unknown as Prisma.InputJsonValue)
-          : undefined,
-      });
+      if (!(onlyOrderRequestsField && orderRequestsChange)) {
+        await createAuditLog(tx, {
+          actorUserId,
+          action: auditAction,
+          entityType: "CUSTOMER",
+          entityId: customer.id,
+          previousValues: Object.keys(previousValues).length
+            ? (previousValues as unknown as Prisma.InputJsonValue)
+            : undefined,
+          newValues: Object.keys(newValues).length
+            ? (newValues as unknown as Prisma.InputJsonValue)
+            : undefined,
+        });
+      }
+      if (orderRequestsChange) {
+        await createAuditLog(tx, {
+          actorUserId,
+          action: input.orderRequestsEnabled
+            ? "CUSTOMER_ORDER_REQUESTS_ENABLED"
+            : "CUSTOMER_ORDER_REQUESTS_DISABLED",
+          entityType: "CUSTOMER",
+          entityId: customer.id,
+          previousValues: { orderRequestsEnabled: existing.order_requests_enabled },
+          newValues: { orderRequestsEnabled: input.orderRequestsEnabled as boolean },
+        });
+      }
 
       const orderSummary = await getCustomerOrderSummary(customer.id);
       return toCustomerDetail(customer, orderSummary);

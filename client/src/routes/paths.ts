@@ -18,6 +18,9 @@ export const paths = {
     dashboard: '/management/dashboard',
     orders: '/management/orders',
     orderNew: '/management/orders/new',
+    /** Customer Order Requests review queue (OR.5, orders.create). */
+    orderRequests: '/management/orders/requests',
+    orderRequestDetail: (id = ':id') => `/management/orders/requests/${id}`,
     orderDetail: (id = ':id') => `/management/orders/${id}`,
     customers: '/management/customers',
     customerDetail: (id = ':id') => `/management/customers/${id}`,
@@ -63,6 +66,10 @@ export const paths = {
     dashboard: '/customer/dashboard',
     orders: '/customer/orders',
     orderDetail: (id = ':id') => `/customer/orders/${id}`,
+    /** Customer Order Requests (OR.6). */
+    requests: '/customer/requests',
+    requestNew: '/customer/requests/new',
+    requestDetail: (id = ':id') => `/customer/requests/${id}`,
     wallet: '/customer/wallet',
     transactions: '/customer/transactions',
     payouts: '/customer/payouts',

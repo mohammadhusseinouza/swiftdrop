@@ -42,6 +42,7 @@ import type {
   PayoutSummary,
   WalletTransactionEntry,
 } from '../../../services/domain.types';
+import { orderRequestAccessText } from '../order-requests/orderRequestPresentation';
 
 const DASH = '—';
 const PAGE_SIZE = 20;
@@ -146,6 +147,20 @@ export function OverviewTab({
             {
               label: 'Portal account',
               value: customer.hasPortalAccount ? 'Linked' : 'Not linked',
+            },
+            {
+              label: 'Order requests',
+              value: (() => {
+                const access = orderRequestAccessText(customer);
+                return (
+                  <span>
+                    {access.label}
+                    {access.note && (
+                      <span className="block text-xs text-ink-muted">{access.note}</span>
+                    )}
+                  </span>
+                );
+              })(),
             },
             { label: 'Created', value: formatDateTime(customer.createdAt) },
             { label: 'Last updated', value: formatDateTime(customer.updatedAt) },

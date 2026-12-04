@@ -16,6 +16,7 @@ import { SegmentedTabs } from '../../components/customer/SegmentedTabs';
 import { CustomerPagination } from '../../components/customer/CustomerPagination';
 import { CustomerOrderCard } from '../../components/customer/CustomerOrderCard';
 import { CustomerOrdersTable } from '../../components/customer/CustomerOrdersTable';
+import { CustomerRequestsSection } from '../../components/customer/CustomerRequestsSection';
 import { SearchInput } from '../../components/filters/SearchInput';
 import { cn } from '../../components/ui/cn';
 import { useUrlSearchQuery } from '../../lib/useUrlSearchQuery';
@@ -149,6 +150,9 @@ export default function CustomerOrdersPage() {
           }
         />
       </CustomerHero>
+
+      {/* OR.6 — order requests; renders nothing for customers without the feature. */}
+      <CustomerRequestsSection />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput

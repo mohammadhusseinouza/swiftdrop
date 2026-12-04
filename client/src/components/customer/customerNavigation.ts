@@ -16,7 +16,13 @@ export interface CustomerNavItem {
 
 export const CUSTOMER_NAV_ITEMS: readonly CustomerNavItem[] = [
   { id: 'dashboard', label: 'Dashboard', to: paths.customer.dashboard, activeFor: [paths.customer.dashboard] },
-  { id: 'orders', label: 'My Orders', to: paths.customer.orders, activeFor: [paths.customer.orders] },
+  {
+    id: 'orders',
+    label: 'My Orders',
+    to: paths.customer.orders,
+    // Order requests (OR.6) live under My Orders.
+    activeFor: [paths.customer.orders, paths.customer.requests],
+  },
   {
     id: 'wallet',
     label: 'Wallet',

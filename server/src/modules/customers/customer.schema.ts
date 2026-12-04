@@ -57,6 +57,10 @@ export const UpdateCustomerSchema = z
     defaultAreaId: uuid.nullable().optional(),
     notes: z.string().trim().min(1).nullable().optional(),
     isActive: z.boolean().optional(),
+    // Customer Order Requests (requirements §57.1): may this customer submit
+    // order requests from the portal? customers.update only; audited with a
+    // dedicated action. Turning it off blocks new submissions only.
+    orderRequestsEnabled: z.boolean().optional(),
     // No portal account yet -> grants one; existing account -> sets a new
     // password. Omitted -> the current password is left unchanged.
     portalPassword: portalPasswordField.optional(),

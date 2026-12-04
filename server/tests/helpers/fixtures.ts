@@ -82,6 +82,8 @@ export async function createTestArea(): Promise<{ id: string; name: string }> {
 }
 
 export async function cleanupTestArea(areaId: string): Promise<void> {
+  // OR.2 — customer_order_requests.receiver_area_id is RESTRICT.
+  await prisma.customer_order_requests.deleteMany({ where: { receiver_area_id: areaId } });
   await prisma.areas.deleteMany({ where: { id: areaId } });
 }
 
@@ -151,6 +153,8 @@ export async function cleanupTestCustomerRecord(customerId: string): Promise<voi
     // Customer Receiver Memory — customer_receivers.customer_id is RESTRICT;
     // every order created through POST /orders saves one.
     prisma.customer_receivers.deleteMany({ where: { customer_id: customerId } }),
+    // OR.2 — customer_order_requests.customer_id is RESTRICT.
+    prisma.customer_order_requests.deleteMany({ where: { customer_id: customerId } }),
     prisma.customers.deleteMany({ where: { id: customerId } }),
     // Phase 11.6 correction — customer mutations now emit CUSTOMER audit rows
     // (polymorphic entity_type/entity_id, no FK) — clear them or they orphan.
@@ -323,6 +327,17 @@ export async function cleanupTestDriverRecord(driverId: string): Promise<void> {
 export async function cleanupTestUser(userId: string): Promise<void> {
   await prisma.auth_sessions.deleteMany({ where: { user_id: userId } });
   await prisma.customer_receivers.deleteMany({ where: { customers: { portal_user_id: userId } } });
+  // OR.2 — customer_order_requests references customers, the submitting user
+  // and the reviewing user (all RESTRICT).
+  await prisma.customer_order_requests.deleteMany({
+    where: {
+      OR: [
+        { customers: { portal_user_id: userId } },
+        { submitted_by_user_id: userId },
+        { reviewed_by_id: userId },
+      ],
+    },
+  });
   await prisma.customers.deleteMany({ where: { portal_user_id: userId } });
   const driver = await prisma.drivers.findUnique({ where: { user_id: userId } });
   if (driver) {
@@ -418,6 +433,9 @@ export async function cleanupTestSetting(key: string): Promise<void> {
 // DELETE CASCADE; order_assignments.order_id and delivery_attempts.order_id
 // are both ON DELETE RESTRICT) — never touches unrelated orders/history.
 export async function cleanupTestOrder(orderId: string): Promise<void> {
+  // OR.4 — a converted request references its order (RESTRICT; the CHECK forbids
+  // un-linking a CONVERTED request), so the request row goes first.
+  await prisma.customer_order_requests.deleteMany({ where: { converted_order_id: orderId } });
   // Phase 11.17.3 — parcel_collection_attempts.order_id and
   // parcel_collection_assignments.order_id are ON DELETE RESTRICT (Phase
   // 11.17.2 contract §7), so they must be cleared before the order row.

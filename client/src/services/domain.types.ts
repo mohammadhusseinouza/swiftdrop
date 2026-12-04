@@ -246,6 +246,11 @@ export interface OrderFinancialEvent {
 
 export interface OrderDetail {
   id: string;
+  /**
+   * GET /orders/:id only (OR.4): the customer order request this order was
+   * converted from — filled for orders.create users, otherwise null.
+   */
+  sourceRequest?: { id: string; requestNumber: string } | null;
   orderNumber: string;
   trackingCode: string;
   orderType: string;
@@ -643,6 +648,8 @@ export interface CustomerSummary {
   area: { id: string; name: string } | null;
   hasPortalAccount: boolean;
   isActive: boolean;
+  /** Customer Order Requests switch (requirements §57.1). */
+  orderRequestsEnabled: boolean;
   /** Non-terminal orders for this customer (batched server-side, never N+1). */
   activeOrders: number;
   createdAt: string;
@@ -1983,4 +1990,49 @@ export interface DriverExpenseTrendRow {
   entries: number;
   totalDistanceKm: string;
   totalEstimatedExpense: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Customer Order Requests (requirements §57)                          */
+/* ------------------------------------------------------------------ */
+
+export type OrderRequestStatus = 'PENDING' | 'CONVERTED' | 'REJECTED' | 'CANCELLED';
+
+/** The customer's ORIGINAL submission (never rewritten by conversion). */
+export interface OrderRequestBase {
+  id: string;
+  requestNumber: string;
+  status: OrderRequestStatus;
+  receiver: {
+    name: string;
+    phone: string;
+    altPhone: string | null;
+    area: { id: string; name: string };
+    address: string;
+    buildingFloor: string | null;
+    mapLink: string | null;
+    instructions: string | null;
+  };
+  package: { description: string; packageCount: number; packageNotes: string | null };
+  /** Exact decimal string as entered by the customer. */
+  orderAmount: string;
+  parcelIntakePreference: 'ALREADY_AT_COMPANY' | 'DRIVER_COLLECTION';
+  customerNotes: string | null;
+  rejectionReason: string | null;
+  submittedAt: string;
+  reviewedAt: string | null;
+  cancelledAt: string | null;
+  convertedOrder: { id: string; orderNumber: string; trackingCode: string } | null;
+}
+
+/** Management view (orders.create): adds the customer and the reviewer. */
+export interface ManagementOrderRequest extends OrderRequestBase {
+  customer: {
+    id: string;
+    customerNumber: string;
+    name: string;
+    isActive: boolean;
+    orderRequestsEnabled: boolean;
+  };
+  reviewedBy: { id: string; name: string } | null;
 }

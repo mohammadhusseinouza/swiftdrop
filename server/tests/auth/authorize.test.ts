@@ -180,7 +180,7 @@ describe("authorize(permission) — dynamic DB permission behavior (isolated fix
     // the canonical V1 matrix regression test below) — an unscoped count
     // can otherwise race against another concurrently-running test file.
     const permissionCount = await prisma.permissions.count({ where: { code: { not: { startsWith: "_test." } } } });
-    assert.equal(permissionCount, 35, "permission catalog must be back to exactly 35 after fixture teardown");
+    assert.equal(permissionCount, 36, "permission catalog must be back to exactly 36 after fixture teardown");
   });
 
   test("before assignment: temp user lacks the temp permission -> 403", async () => {
@@ -220,17 +220,17 @@ describe("authorize(permission) — canonical V1 matrix regression", () => {
 
     const byCode = Object.fromEntries(counts.map((r) => [r.code, r._count.role_permissions]));
 
-    assert.equal(byCode.ADMIN, 35);
+    assert.equal(byCode.ADMIN, 36);
     assert.equal(byCode.DISPATCHER, 13);
     assert.equal(byCode.FINANCE, 14);
     assert.equal(byCode.DRIVER, 3);
-    assert.equal(byCode.CUSTOMER, 6);
+    assert.equal(byCode.CUSTOMER, 7);
 
     // Excludes only the one known temporary-permission code prefix this
     // file's own dynamic-permission fixture uses ("_test.dynamic.<suffix>")
     // — a raw prisma.permissions.count() can otherwise transiently observe
     // a still-live temp permission from a concurrently-running test file.
     const totalPermissions = await prisma.permissions.count({ where: { code: { not: { startsWith: "_test." } } } });
-    assert.equal(totalPermissions, 35);
+    assert.equal(totalPermissions, 36);
   });
 });

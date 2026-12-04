@@ -52,6 +52,8 @@ export interface UpdateCustomerRequest {
   defaultAreaId?: string | null;
   notes?: string | null;
   isActive?: boolean;
+  /** Customer Order Requests switch (customers.update; audited server-side). */
+  orderRequestsEnabled?: boolean;
   /** No portal account -> grants one; existing account -> new password. Omit to keep the current one. */
   portalPassword?: string;
 }
@@ -140,6 +142,8 @@ export const customersApi = api.injectEndpoints({
       invalidatesTags: (_res, _err, { id }) => [
         { type: 'Customer', id },
         { type: 'Customer', id: 'LIST' },
+        // Request rows show the customer's switch / active state.
+        'OrderRequest',
       ],
     }),
   }),

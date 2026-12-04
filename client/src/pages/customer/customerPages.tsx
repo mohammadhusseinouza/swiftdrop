@@ -12,3 +12,6 @@ export { default as CustomerWalletLayout } from './CustomerWalletLayout';
 export { default as CustomerTransactionsPage } from './CustomerTransactionsPage';
 export { default as CustomerPayoutsPage } from './CustomerPayoutsPage';
 export { default as CustomerProfilePage } from './CustomerProfilePage';
+// Customer Order Requests (OR.6).
+export { default as CustomerNewRequestPage } from './requests/CustomerNewRequestPage';
+export { default as CustomerRequestDetailPage } from './requests/CustomerRequestDetailPage';

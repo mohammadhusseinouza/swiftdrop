@@ -417,6 +417,23 @@ export default function OrderDetailPage() {
             <span className="text-ink-muted">
               Created {formatDateTime(order.createdAt)}
             </span>
+            {/* OR.5 — the backend sends sourceRequest only to orders.create users. */}
+            {order.sourceRequest && (
+              <>
+                <span className="text-ink-subtle" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-ink-muted">
+                  Created from request{' '}
+                  <Link
+                    to={paths.management.orderRequestDetail(order.sourceRequest.id)}
+                    className="font-medium text-brand-700 hover:underline"
+                  >
+                    {order.sourceRequest.requestNumber}
+                  </Link>
+                </span>
+              </>
+            )}
           </span>
         }
         actions={actionBar}
